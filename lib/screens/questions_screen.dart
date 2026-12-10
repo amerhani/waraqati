@@ -6,7 +6,7 @@ import '../util.dart';
 import '../widgets/common.dart';
 import 'fill_screen.dart';
 
-/// الخطوة 2: عدد الأسئلة وأنواعها وتوزيع الدرجات.
+/// الخطوة 2: عدد الأسئلة وأنواعها وفروعها وتوزيع الدرجات.
 class QuestionsScreen extends StatefulWidget {
   const QuestionsScreen({super.key, required this.draft});
 
@@ -21,7 +21,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
 
   void _setCount(int n) => setState(() => d.setCount(n));
 
-  Future<void> _pickType(int i) async {
+  Future<void> _pickType(int qi, int bi) async {
+    final current = d.questions[qi].branches[bi].type;
     final t = await showModalBottomSheet<QType>(
       context: context,
       showDragHandle: true,
@@ -35,31 +36,31 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                 title: Text(t.label,
                     style: TextStyle(
                         fontWeight:
-                            t == d.types[i] ? FontWeight.w800 : FontWeight.w400,
-                        color: t == d.types[i] ? kTeal : kInk)),
-                trailing: t == d.types[i]
-                    ? const Icon(Icons.check, color: kTeal)
-                    : null,
+                            t == current ? FontWeight.w800 : FontWeight.w400,
+                        color: t == current ? kTeal : kInk)),
+                trailing:
+                    t == current ? const Icon(Icons.check, color: kTeal) : null,
                 onTap: () => Navigator.pop(ctx, t),
               ),
           ],
         ),
       ),
     );
-    if (t != null) setState(() => d.setType(i, t));
+    if (t != null) setState(() => d.setBranchType(qi, bi, t));
   }
 
-  void _changeMarks(int i, int delta) {
+  void _changeMarks(int qi, int bi, int delta) {
     setState(() {
-      d.marks[i] = (d.marks[i] + delta).clamp(0, 1000).toInt();
-      d.totalMarks = d.marks.fold<int>(0, (a, b) => a + b);
+      final b = d.questions[qi].branches[bi];
+      b.marks = (b.marks + delta).clamp(0, 1000).toInt();
+      d.syncTotal();
     });
   }
 
   void _toggleAuto(bool v) {
     setState(() {
       d.autoMarks = v;
-      if (v) d.redistribute();
+      if (v) d.autoDistribute();
     });
   }
 
@@ -101,7 +102,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                         style: IconButton.styleFrom(
                             backgroundColor: kTeal,
                             minimumSize: const Size(44, 44)),
-                        onPressed: d.count >= 15 ? null : () => _setCount(d.count + 1),
+                        onPressed:
+                            d.count >= 15 ? null : () => _setCount(d.count + 1),
                         icon: const Icon(Icons.add),
                       ),
                       SizedBox(
@@ -116,7 +118,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                         style: IconButton.styleFrom(
                             minimumSize: const Size(44, 44),
                             side: const BorderSide(color: kField, width: 1.5)),
-                        onPressed: d.count <= 1 ? null : () => _setCount(d.count - 1),
+                        onPressed:
+                            d.count <= 1 ? null : () => _setCount(d.count - 1),
                         icon: const Icon(Icons.remove),
                       ),
                     ]),
@@ -125,7 +128,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                       title: 'توزيع الدرجات تلقائياً',
                       subtitle: d.autoMarks
                           ? autoHint
-                          : 'عدّل درجة كل سؤال بنفسك، والمجموع يتحدّث.',
+                          : 'عدّل درجة كل فرع بنفسك، والمجموع يتحدّث.',
                       value: d.autoMarks,
                       onChanged: _toggleAuto,
                     ),
@@ -135,7 +138,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('نوع كل سؤال',
+                    const Text('نوع كل سؤال وفروعه',
                         style: TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w700)),
                     Text('المجموع: ${marksLabel(d.totalMarks)}',
@@ -144,8 +147,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                 ),
                 const SizedBox(height: 8),
                 for (var i = 0; i < d.count; i++) ...[
-                  _row(i),
-                  const SizedBox(height: 8),
+                  _questionCard(i),
+                  const SizedBox(height: 10),
                 ],
               ],
             ),
@@ -155,12 +158,13 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
               label: 'التالي: تعبئة الأسئلة',
               icon: Icons.arrow_back,
               onPressed: () {
-                if (d.marks.any((m) => m <= 0)) {
-                  snack(context, 'يجب أن تكون درجة كل سؤال أكبر من صفر.');
+                final bad = d.questions.any((q) => q.branches.any((b) => b.marks <= 0));
+                if (bad) {
+                  snack(context, 'يجب أن تكون درجة كل فرع أكبر من صفر.');
                   return;
                 }
                 Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => FillScreen(draft: d, index: 0),
+                  builder: (_) => FillScreen(draft: d, step: 0),
                 ));
               },
             ),
@@ -170,65 +174,131 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
     );
   }
 
-  Widget _row(int i) {
+  Widget _questionCard(int qi) {
+    final q = d.questions[qi];
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration:
+                  const BoxDecoration(color: kTealBg, shape: BoxShape.circle),
+              child: Text('${qi + 1}',
+                  style: const TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w800, color: kTeal)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('السؤال ${qi + 1}',
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                  color: kBg, borderRadius: BorderRadius.circular(10)),
+              child: Text(marksLabel(q.marks),
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          for (var bi = 0; bi < q.branches.length; bi++) ...[
+            _branchRow(qi, bi),
+            const SizedBox(height: 6),
+          ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: q.branches.length >= 6
+                  ? null
+                  : () => setState(
+                      () => d.setBranchCount(qi, q.branches.length + 1)),
+              icon: const Icon(Icons.add, size: 20, color: kTeal),
+              label: Text(
+                q.hasBranches ? 'إضافة فرع آخر' : 'إضافة فروع (أ، ب، ج)',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700, color: kTeal, fontSize: 14),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _branchRow(int qi, int bi) {
+    final q = d.questions[qi];
+    final b = q.branches[bi];
     return Container(
-      height: 60,
-      padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsetsDirectional.only(start: 10, end: 2),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: kLine),
+        color: kBg,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(children: [
-        Container(
-          width: 34,
-          height: 34,
-          alignment: Alignment.center,
-          decoration:
-              const BoxDecoration(color: kTealBg, shape: BoxShape.circle),
-          child: Text('${i + 1}',
-              style: const TextStyle(
-                  fontSize: 15, fontWeight: FontWeight.w800, color: kTeal)),
-        ),
-        const SizedBox(width: 12),
+        if (q.hasBranches)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Text('${branchLetter(bi)})',
+                style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w800, color: kTeal)),
+          ),
         Expanded(
           child: InkWell(
-            onTap: () => _pickType(i),
-            child: Row(children: [
-              Flexible(
-                child: Text(d.types[i].label,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w600)),
-              ),
-              const Icon(Icons.keyboard_arrow_down, color: kMuted),
-            ]),
+            onTap: () => _pickType(qi, bi),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(children: [
+                Flexible(
+                  child: Text(b.type.label,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w600)),
+                ),
+                const Icon(Icons.keyboard_arrow_down, color: kMuted),
+              ]),
+            ),
           ),
         ),
         if (d.autoMarks)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-                color: kBg, borderRadius: BorderRadius.circular(10)),
-            child: Text(marksLabel(d.marks[i]),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(marksLabel(b.marks),
                 style:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           )
         else ...[
           IconButton(
             tooltip: 'زيادة الدرجة',
-            onPressed: () => _changeMarks(i, 1),
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _changeMarks(qi, bi, 1),
             icon: const Icon(Icons.add_circle_outline, color: kTeal),
           ),
-          Text('${d.marks[i]}',
+          Text('${b.marks}',
               style:
-                  const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
           IconButton(
             tooltip: 'إنقاص الدرجة',
-            onPressed: d.marks[i] <= 0 ? null : () => _changeMarks(i, -1),
+            visualDensity: VisualDensity.compact,
+            onPressed: b.marks <= 0 ? null : () => _changeMarks(qi, bi, -1),
             icon: const Icon(Icons.remove_circle_outline, color: kMuted),
           ),
         ],
+        if (q.hasBranches)
+          IconButton(
+            tooltip: 'حذف الفرع',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() => d.removeBranch(qi, bi)),
+            icon: const Icon(Icons.close, color: kMuted, size: 20),
+          ),
       ]),
     );
   }

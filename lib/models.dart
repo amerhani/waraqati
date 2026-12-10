@@ -123,7 +123,126 @@ List<int> distributeMarks(int total, int count) {
   return List<int>.generate(count, (i) => i < rem ? base + 1 : base);
 }
 
-/// ورقة امتحان: بياناتها وأسئلتها المختارة.
+const List<String> kBranchLetters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+
+/// حرف الفرع: أ، ب، ج...
+String branchLetter(int i) => kBranchLetters[i % kBranchLetters.length];
+
+/// فرع داخل سؤال الامتحان: له نوعه ودرجته وفقراته.
+class Branch {
+  Branch({required this.type, this.marks = 0, List<Question>? picked})
+      : picked = picked ?? <Question>[];
+
+  QType type;
+  int marks;
+  List<Question> picked;
+
+  Map<String, dynamic> toJson() => {
+        'type': type.name,
+        'marks': marks,
+        'picked': picked.map((q) => q.toJson()).toList(),
+      };
+
+  factory Branch.fromJson(Map<String, dynamic> j) => Branch(
+        type: QType.values.byName(j['type'] as String),
+        marks: (j['marks'] as int?) ?? 0,
+        picked: ((j['picked'] as List?) ?? const [])
+            .map((q) => Question.fromJson(q as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+/// سؤال في الورقة (س1، س2...). له فرع واحد أو عدة فروع (أ، ب، ج).
+class ExamQuestion {
+  ExamQuestion({List<Branch>? branches})
+      : branches = branches ?? <Branch>[Branch(type: QType.mcq)];
+
+  List<Branch> branches;
+
+  /// درجة السؤال = مجموع درجات فروعه.
+  int get marks => branches.fold<int>(0, (a, b) => a + b.marks);
+  bool get hasBranches => branches.length > 1;
+  int get pickedCount => branches.fold<int>(0, (a, b) => a + b.picked.length);
+
+  Map<String, dynamic> toJson() =>
+      {'branches': branches.map((b) => b.toJson()).toList()};
+
+  factory ExamQuestion.fromJson(Map<String, dynamic> j) => ExamQuestion(
+        branches: ((j['branches'] as List?) ?? const [])
+            .map((b) => Branch.fromJson(b as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+/// خطوة تعبئة: فرع واحد داخل سؤال واحد.
+class FillStep {
+  const FillStep(this.q, this.b);
+  final int q;
+  final int b;
+}
+
+/// خيارات ترويسة الورقة: ما يظهر منها وحجمها.
+class HeaderOptions {
+  HeaderOptions();
+
+  static const labels = ['صغير', 'متوسط', 'كبير'];
+
+  /// إظهار الترويسة كاملة.
+  bool show = true;
+
+  /// حجم خط الترويسة: 0 صغير، 1 متوسط، 2 كبير.
+  int scale = 1;
+  bool ministry = true;
+  bool directorate = true;
+  bool school = true;
+  bool subject = true;
+  bool grade = true;
+  bool time = true;
+  bool marks = true;
+
+  /// سطر اسم الطالب والشعبة والتاريخ.
+  bool studentLine = true;
+
+  /// عنوان الامتحان (مثل: امتحان شهري).
+  bool title = true;
+
+  /// جملة "أجب عن جميع الأسئلة".
+  bool instruction = true;
+
+  Map<String, dynamic> toJson() => {
+        'show': show,
+        'scale': scale,
+        'ministry': ministry,
+        'directorate': directorate,
+        'school': school,
+        'subject': subject,
+        'grade': grade,
+        'time': time,
+        'marks': marks,
+        'studentLine': studentLine,
+        'title': title,
+        'instruction': instruction,
+      };
+
+  factory HeaderOptions.fromJson(Map<String, dynamic> j) {
+    final h = HeaderOptions();
+    h.show = (j['show'] as bool?) ?? true;
+    h.scale = ((j['scale'] as int?) ?? 1).clamp(0, 2).toInt();
+    h.ministry = (j['ministry'] as bool?) ?? true;
+    h.directorate = (j['directorate'] as bool?) ?? true;
+    h.school = (j['school'] as bool?) ?? true;
+    h.subject = (j['subject'] as bool?) ?? true;
+    h.grade = (j['grade'] as bool?) ?? true;
+    h.time = (j['time'] as bool?) ?? true;
+    h.marks = (j['marks'] as bool?) ?? true;
+    h.studentLine = (j['studentLine'] as bool?) ?? true;
+    h.title = (j['title'] as bool?) ?? true;
+    h.instruction = (j['instruction'] as bool?) ?? true;
+    return h;
+  }
+}
+
+/// ورقة امتحان: بياناتها وأسئلتها وفروعها.
 class ExamDraft {
   ExamDraft({
     required this.id,
@@ -137,19 +256,20 @@ class ExamDraft {
     this.totalMarks = 50,
     this.minutes = 60,
     this.autoMarks = true,
-    List<QType>? types,
-    List<int>? marks,
-    List<List<Question>>? picked,
+    List<ExamQuestion>? questions,
+    HeaderOptions? header,
     this.twoModels = true,
     this.withAnswers = true,
     DateTime? createdAt,
-  })  : types = types ?? List<QType>.of(kDefaultTypes),
-        marks = marks ??
-            distributeMarks(totalMarks, (types ?? kDefaultTypes).length),
-        picked = picked ??
-            List<List<Question>>.generate(
-                (types ?? kDefaultTypes).length, (_) => <Question>[]),
-        createdAt = createdAt ?? DateTime.now();
+  })  : questions = questions ?? _defaultQuestions(),
+        header = header ?? HeaderOptions(),
+        createdAt = createdAt ?? DateTime.now() {
+    if (questions == null) autoDistribute();
+  }
+
+  static List<ExamQuestion> _defaultQuestions() => kDefaultTypes
+      .map((t) => ExamQuestion(branches: [Branch(type: t)]))
+      .toList();
 
   final String id;
   final DateTime createdAt;
@@ -163,13 +283,28 @@ class ExamDraft {
   int totalMarks;
   int minutes;
   bool autoMarks;
-  List<QType> types;
-  List<int> marks;
-  List<List<Question>> picked;
+  List<ExamQuestion> questions;
+  HeaderOptions header;
   bool twoModels;
   bool withAnswers;
 
-  int get count => types.length;
+  int get count => questions.length;
+  int get pickedCount =>
+      questions.fold<int>(0, (a, q) => a + q.pickedCount);
+
+  /// كل الفروع بالترتيب، لتعبئتها واحداً واحداً.
+  List<FillStep> get steps => [
+        for (var qi = 0; qi < questions.length; qi++)
+          for (var bi = 0; bi < questions[qi].branches.length; bi++)
+            FillStep(qi, bi),
+      ];
+
+  String stepLabel(FillStep s) {
+    final q = questions[s.q];
+    return q.hasBranches
+        ? 'السؤال ${s.q + 1} (الفرع ${branchLetter(s.b)})'
+        : 'السؤال ${s.q + 1}';
+  }
 
   String get titleText {
     if (customTitle.trim().isNotEmpty) return customTitle.trim();
@@ -185,48 +320,81 @@ class ExamDraft {
     }
   }
 
+  /// يوزّع الدرجة الكلية على الأسئلة، ثم درجة كل سؤال على فروعه.
+  void autoDistribute() {
+    final qm = distributeMarks(totalMarks, questions.length);
+    for (var i = 0; i < questions.length; i++) {
+      final q = questions[i];
+      final bm = distributeMarks(qm[i], q.branches.length);
+      for (var b = 0; b < q.branches.length; b++) {
+        q.branches[b].marks = bm[b];
+      }
+    }
+  }
+
+  /// في التوزيع اليدوي: الدرجة الكلية = مجموع درجات الفروع.
+  void syncTotal() {
+    totalMarks = questions.fold<int>(0, (a, q) => a + q.marks);
+  }
+
   void redistribute() {
     if (autoMarks) {
-      marks = distributeMarks(totalMarks, count);
+      autoDistribute();
     } else {
-      marks = List<int>.generate(count, (i) => i < marks.length ? marks[i] : 0);
+      syncTotal();
     }
   }
 
   void setCount(int n) {
     final target = n.clamp(1, 15).toInt();
-    while (types.length < target) {
-      types.add(kDefaultTypes[types.length % kDefaultTypes.length]);
-      picked.add(<Question>[]);
+    while (questions.length < target) {
+      questions.add(ExamQuestion(branches: [
+        Branch(type: kDefaultTypes[questions.length % kDefaultTypes.length]),
+      ]));
     }
-    while (types.length > target) {
-      types.removeLast();
-      picked.removeLast();
+    while (questions.length > target) {
+      questions.removeLast();
     }
     redistribute();
   }
 
-  void setType(int i, QType t) {
-    if (types[i] != t) {
-      types[i] = t;
-      picked[i] = <Question>[];
+  void setBranchCount(int qi, int n) {
+    final q = questions[qi];
+    final target = n.clamp(1, 6).toInt();
+    while (q.branches.length < target) {
+      final last = q.branches.last.type;
+      final next = kDefaultTypes[(kDefaultTypes.indexOf(last) + 1) % kDefaultTypes.length];
+      q.branches.add(Branch(type: next));
+    }
+    while (q.branches.length > target) {
+      q.branches.removeLast();
+    }
+    redistribute();
+  }
+
+  void removeBranch(int qi, int bi) {
+    final q = questions[qi];
+    if (q.branches.length <= 1) return;
+    q.branches.removeAt(bi);
+    redistribute();
+  }
+
+  void setBranchType(int qi, int bi, QType t) {
+    final b = questions[qi].branches[bi];
+    if (b.type != t) {
+      b.type = t;
+      b.picked = <Question>[];
     }
   }
 
-  /// حذف الأسئلة التي لم تُختر لها فقرات.
-  void removeEmptySections() {
-    for (var i = count - 1; i >= 0; i--) {
-      if (picked[i].isEmpty) {
-        types.removeAt(i);
-        picked.removeAt(i);
-        if (i < marks.length) marks.removeAt(i);
-      }
+  /// حذف الفروع التي لم تُختر لها فقرات، وحذف الأسئلة التي لم يبقَ فيها فرع.
+  void removeEmptyBranches() {
+    for (var qi = questions.length - 1; qi >= 0; qi--) {
+      final q = questions[qi];
+      q.branches.removeWhere((b) => b.picked.isEmpty);
+      if (q.branches.isEmpty) questions.removeAt(qi);
     }
-    if (autoMarks) {
-      marks = distributeMarks(totalMarks, count);
-    } else {
-      totalMarks = marks.fold<int>(0, (a, b) => a + b);
-    }
+    redistribute();
   }
 
   Map<String, dynamic> toJson() => {
@@ -241,20 +409,45 @@ class ExamDraft {
         'totalMarks': totalMarks,
         'minutes': minutes,
         'autoMarks': autoMarks,
-        'types': types.map((t) => t.name).toList(),
-        'marks': marks,
-        'picked': picked
-            .map((s) => s.map((q) => q.toJson()).toList())
-            .toList(),
+        'questions': questions.map((q) => q.toJson()).toList(),
+        'header': header.toJson(),
         'twoModels': twoModels,
         'withAnswers': withAnswers,
         'createdAt': createdAt.toIso8601String(),
       };
 
   factory ExamDraft.fromJson(Map<String, dynamic> j) {
-    final types = (j['types'] as List)
-        .map((e) => QType.values.byName(e as String))
-        .toList();
+    List<ExamQuestion> qs;
+    if (j['questions'] is List) {
+      qs = (j['questions'] as List)
+          .map((e) => ExamQuestion.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } else {
+      // صيغة الإصدار الأول: نوع ودرجة وفقرات لكل سؤال، بدون فروع.
+      final types = ((j['types'] as List?) ?? const [])
+          .map((e) => QType.values.byName(e as String))
+          .toList();
+      final marks = List<int>.from((j['marks'] as List?) ?? const []);
+      final picked = (j['picked'] as List?) ?? const [];
+      qs = [
+        for (var i = 0; i < types.length; i++)
+          ExamQuestion(branches: [
+            Branch(
+              type: types[i],
+              marks: i < marks.length ? marks[i] : 0,
+              picked: i < picked.length
+                  ? (picked[i] as List)
+                      .map((q) => Question.fromJson(q as Map<String, dynamic>))
+                      .toList()
+                  : <Question>[],
+            ),
+          ]),
+      ];
+    }
+    if (qs.isEmpty) qs = [ExamQuestion()];
+    for (final q in qs) {
+      if (q.branches.isEmpty) q.branches.add(Branch(type: QType.mcq));
+    }
     return ExamDraft(
       id: (j['id'] as String?) ?? newId(),
       ministry: (j['ministry'] as String?) ?? 'وزارة التربية',
@@ -267,13 +460,11 @@ class ExamDraft {
       totalMarks: (j['totalMarks'] as int?) ?? 50,
       minutes: (j['minutes'] as int?) ?? 60,
       autoMarks: (j['autoMarks'] as bool?) ?? true,
-      types: types,
-      marks: List<int>.from(j['marks'] as List),
-      picked: (j['picked'] as List)
-          .map((s) => (s as List)
-              .map((q) => Question.fromJson(q as Map<String, dynamic>))
-              .toList())
-          .toList(),
+      questions: qs,
+      header: j['header'] is Map
+          ? HeaderOptions.fromJson(
+              Map<String, dynamic>.from(j['header'] as Map))
+          : null,
       twoModels: (j['twoModels'] as bool?) ?? true,
       withAnswers: (j['withAnswers'] as bool?) ?? true,
       createdAt: DateTime.tryParse((j['createdAt'] as String?) ?? ''),

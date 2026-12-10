@@ -36,9 +36,19 @@ class WaraqatiApp extends StatelessWidget {
       ],
       builder: (context, child) {
         final mq = MediaQuery.of(context);
+        // على الحاسوب تبقى الواجهة في عمود بعرض مريح بدل التمدد على كامل الشاشة.
         return MediaQuery(
           data: mq.copyWith(textScaler: TextScaler.linear(factor)),
-          child: child ?? const SizedBox.shrink(),
+          child: ColoredBox(
+            color: kBg,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
+          ),
         );
       },
       home: const HomeShell(),

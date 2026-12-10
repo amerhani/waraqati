@@ -9,12 +9,14 @@ import '../widgets/common.dart';
 import 'done_screen.dart';
 import 'question_editor.dart';
 
-/// الخطوة 3: تعبئة كل سؤال بفقرات من البنك أو بكتابة فقرة جديدة.
+/// الخطوة 3: تعبئة كل فرع بفقرات من البنك أو بكتابة فقرة جديدة.
 class FillScreen extends StatefulWidget {
-  const FillScreen({super.key, required this.draft, required this.index});
+  const FillScreen({super.key, required this.draft, required this.step});
 
   final ExamDraft draft;
-  final int index;
+
+  /// رقم الخطوة داخل قائمة الفروع (من صفر).
+  final int step;
 
   @override
   State<FillScreen> createState() => _FillScreenState();
@@ -25,9 +27,19 @@ class _FillScreenState extends State<FillScreen> {
   bool _allSubjects = false;
 
   ExamDraft get d => widget.draft;
-  int get i => widget.index;
-  bool get isLast => i == d.count - 1;
-  List<Question> get picked => d.picked[i];
+
+  List<FillStep> get _steps => d.steps;
+
+  int get _idx {
+    final n = _steps.length;
+    if (n == 0) return 0;
+    return widget.step.clamp(0, n - 1).toInt();
+  }
+
+  FillStep get _cur => _steps[_idx];
+  Branch get _branch => d.questions[_cur.q].branches[_cur.b];
+  bool get _isLast => _idx >= _steps.length - 1;
+  List<Question> get picked => _branch.picked;
 
   bool _isPicked(Question q) => picked.any((p) => p.id == q.id);
 
@@ -45,7 +57,7 @@ class _FillScreenState extends State<FillScreen> {
     final state = context.read<AppState>();
     final q = await showQuestionEditor(
       context,
-      type: d.types[i],
+      type: _branch.type,
       subject: d.subject,
     );
     if (q == null || !mounted) return;
@@ -55,12 +67,13 @@ class _FillScreenState extends State<FillScreen> {
 
   List<Question> _available(AppState s) {
     final others = <String>{
-      for (var k = 0; k < d.count; k++)
-        if (k != i) ...d.picked[k].map((e) => e.id),
+      for (final q in d.questions)
+        for (final b in q.branches)
+          if (!identical(b, _branch)) ...b.picked.map((e) => e.id),
     };
     final subject = d.subject.trim();
     return s.bank.where((q) {
-      if (q.type != d.types[i]) return false;
+      if (q.type != _branch.type) return false;
       if (others.contains(q.id)) return false;
       if (!_allSubjects && subject.isNotEmpty && q.subject.trim() != subject) {
         return false;
@@ -72,10 +85,10 @@ class _FillScreenState extends State<FillScreen> {
 
   void _finish() {
     final empty = [
-      for (var k = 0; k < d.count; k++)
-        if (d.picked[k].isEmpty) k + 1,
+      for (final s in _steps)
+        if (d.questions[s.q].branches[s.b].picked.isEmpty) d.stepLabel(s),
     ];
-    if (empty.length == d.count) {
+    if (empty.length == _steps.length) {
       snack(context, 'لم تختر أي فقرة. اختر سؤالاً واحداً على الأقل.');
       return;
     }
@@ -85,7 +98,7 @@ class _FillScreenState extends State<FillScreen> {
         builder: (ctx) => AlertDialog(
           title: const Text('أسئلة بلا فقرات'),
           content: Text(
-              'الأسئلة رقم ${empty.join('، ')} لم تُختر لها فقرات. هل تحذفها من الورقة؟'),
+              'لم تُختر فقرات لـ: ${empty.join('، ')}. هل تحذفها من الورقة؟'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -95,7 +108,7 @@ class _FillScreenState extends State<FillScreen> {
               style: FilledButton.styleFrom(backgroundColor: kTeal),
               onPressed: () {
                 Navigator.pop(ctx);
-                d.removeEmptySections();
+                d.removeEmptyBranches();
                 _openDone();
               },
               child: const Text('احذفها وأنشئ الورقة'),
@@ -118,6 +131,12 @@ class _FillScreenState extends State<FillScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final list = _available(s);
+    final hidden =
+        picked.where((p) => !list.any((e) => e.id == p.id)).toList();
+    final q = d.questions[_cur.q];
+    final title = q.hasBranches
+        ? 'السؤال ${_cur.q + 1} · الفرع ${branchLetter(_cur.b)}'
+        : 'السؤال ${_cur.q + 1}';
     return Scaffold(
       appBar: AppBar(title: const Text('ورقة جديدة')),
       body: Column(
@@ -133,17 +152,17 @@ class _FillScreenState extends State<FillScreen> {
                       style: TextStyle(fontSize: 13, color: kMuted)),
                 ]),
                 const SizedBox(height: 14),
-                Text('تعبئة السؤال ${i + 1}',
+                Text('تعبئة $title',
                     style: const TextStyle(
                         fontSize: 26, fontWeight: FontWeight.w800)),
                 Text(
-                    'السؤال ${i + 1} من ${d.count} · ${d.types[i].label} · ${marksLabel(d.marks[i])}',
+                    '${_idx + 1} من ${_steps.length} · ${_branch.type.label} · ${marksLabel(_branch.marks)}',
                     style: const TextStyle(fontSize: 14, color: kMuted)),
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(
                     child: Text(
-                        'فقرات البنك (اخترت ${picked.length} من ${list.length + picked.where((p) => !list.any((e) => e.id == p.id)).length})',
+                        'فقرات البنك (اخترت ${picked.length} من ${list.length + hidden.length})',
                         style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w700)),
                   ),
@@ -176,26 +195,28 @@ class _FillScreenState extends State<FillScreen> {
                 ]),
                 const SizedBox(height: 12),
                 if (list.isEmpty && picked.isEmpty)
-                  const AppCard(
+                  AppCard(
                     child: Text(
-                        'لا توجد فقرات من هذا النوع في بنكك بعد. اضغط "كتابة سؤال" لإضافة أول فقرة.',
-                        style: TextStyle(color: kMuted, height: 1.6)),
+                        s.bank.isEmpty
+                            ? 'بنك أسئلتك فارغ. اضغط "كتابة سؤال" لإضافة أول فقرة، وستُحفظ في البنك لتستعملها لاحقاً.'
+                            : 'لا توجد فقرات من هذا النوع في بنكك. اضغط "كتابة سؤال" لإضافة فقرة.',
+                        style: const TextStyle(color: kMuted, height: 1.6)),
                   ),
-                // الفقرات المختارة التي لا تظهر بسبب الفلتر تبقى ظاهرة أولاً.
-                for (final q in picked.where((p) => !list.any((e) => e.id == p.id)))
-                  _QTile(q: q, selected: true, onTap: () => _toggle(q)),
-                for (final q in list)
-                  _QTile(q: q, selected: _isPicked(q), onTap: () => _toggle(q)),
+                // الفقرات المختارة التي يخفيها الفلتر تبقى ظاهرة أولاً.
+                for (final p in hidden)
+                  _QTile(q: p, selected: true, onTap: () => _toggle(p)),
+                for (final p in list)
+                  _QTile(q: p, selected: _isPicked(p), onTap: () => _toggle(p)),
               ],
             ),
           ),
           BottomActions(children: [
-            if (!isLast)
+            if (!_isLast)
               BigButton(
-                label: 'السؤال التالي',
+                label: 'التالي',
                 outlined: true,
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => FillScreen(draft: d, index: i + 1),
+                  builder: (_) => FillScreen(draft: d, step: _idx + 1),
                 )),
               ),
             BigButton(

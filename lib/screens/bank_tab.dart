@@ -100,9 +100,12 @@ class _BankTabState extends State<BankTab> {
           ]),
           const SizedBox(height: 12),
           if (list.isEmpty)
-            const AppCard(
-              child: Text('لا توجد أسئلة مطابقة.',
-                  style: TextStyle(color: kMuted)),
+            AppCard(
+              child: Text(
+                  s.bank.isEmpty
+                      ? 'بنكك فارغ. اضغط "سؤال جديد" لإضافة أول سؤال.'
+                      : 'لا توجد أسئلة مطابقة.',
+                  style: const TextStyle(color: kMuted, height: 1.6)),
             ),
           for (final q in list)
             Padding(

@@ -10,6 +10,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
+import 'header_screen.dart';
 import 'preview_screen.dart';
 
 /// الورقة جاهزة: معاينة، خيارات، تصدير PDF، مشاركة، طباعة.
@@ -58,7 +59,7 @@ class _DoneScreenState extends State<DoneScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final total = d.picked.fold<int>(0, (a, b) => a + b.length);
+    final total = d.pickedCount;
     return Scaffold(
       appBar: AppBar(title: const Text('الورقة جاهزة')),
       body: Stack(children: [
@@ -124,6 +125,39 @@ class _DoneScreenState extends State<DoneScreen> {
                       ),
                     ],
                   ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            AppCard(
+              child: Row(children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('ترويسة الورقة',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w700)),
+                      Text('غيّر حجمها، أو احذف أي سطر منها.',
+                          style: TextStyle(fontSize: 13, color: kMuted)),
+                    ],
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => HeaderScreen(draft: d)));
+                    if (mounted) setState(() {});
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    foregroundColor: kTeal,
+                    side: const BorderSide(color: kTeal, width: 1.5),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('تعديل',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
                 ),
               ]),
             ),

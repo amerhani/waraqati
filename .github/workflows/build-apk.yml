@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK and Web
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
     branches: [main, master]
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -32,9 +32,19 @@ jobs:
 
       - run: flutter pub get
 
-      - name: Tests (do not block the build)
-        run: flutter test
+      - name: Analyze (errors shown as annotations)
         continue-on-error: true
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.txt 2>&1 || true
+          grep -E "^\s*error •" analyze.txt | head -40 | while IFS= read -r line; do echo "::error::${line}"; done
+
+      - name: Tests (do not block the build)
+        continue-on-error: true
+        run: |
+          flutter test > test.txt 2>&1 || {
+            grep -E "\[E\]|Expected|Actual|EXCEPTION|Error" test.txt | head -30 | while IFS= read -r line; do echo "::warning::${line}"; done
+            exit 1
+          }
 
       - name: Build APK
         run: flutter build apk --release
@@ -53,3 +63,46 @@ jobs:
             --title "ورقتي - الإصدار ${{ github.run_number }}" \
             --notes "ملف التثبيت لهواتف أندرويد: waraqati.apk" \
             --latest
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate web project files
+        run: flutter create --platforms=web --org com.amerhani --project-name waraqati .
+
+      - name: Arabic title and right-to-left page
+        run: |
+          sed -i 's|<title>waraqati</title>|<title>ورقتي</title>|' web/index.html
+          sed -i 's|content="waraqati"|content="ورقتي"|' web/index.html
+          sed -i 's|<html>|<html lang="ar" dir="rtl">|' web/index.html
+          sed -i 's|"name": "waraqati"|"name": "ورقتي"|; s|"short_name": "waraqati"|"short_name": "ورقتي"|' web/manifest.json
+
+      - run: flutter pub get
+
+      - name: Build web
+        run: flutter build web --release --base-href "/waraqati/"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

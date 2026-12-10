@@ -150,7 +150,7 @@ class PaperTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final total = draft.picked.fold<int>(0, (a, b) => a + b.length);
+    final total = draft.pickedCount;
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(14),

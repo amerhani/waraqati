@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
-import 'seed.dart';
 import 'util.dart';
 
 /// حالة التطبيق: بنك الأسئلة، الأوراق المحفوظة، الإعدادات. كل شيء يُحفظ على الجهاز.
@@ -46,17 +45,18 @@ class AppState extends ChangeNotifier {
   void _load() {
     try {
       final b = _p.getString('bank');
-      if (b == null) {
-        bank = seedQuestions();
-        _saveBank();
-      } else {
+      if (b != null) {
         bank = (jsonDecode(b) as List)
             .map((e) => Question.fromJson(e as Map<String, dynamic>))
             .toList();
       }
     } catch (_) {
-      bank = seedQuestions();
+      bank = [];
     }
+    // حذف الأسئلة الجاهزة التي كانت تُضاف في الإصدار الأول.
+    final before = bank.length;
+    bank.removeWhere((q) => q.id.startsWith('seed-'));
+    if (bank.length != before) _saveBank();
     try {
       final raw = _p.getString('papers');
       if (raw != null) {

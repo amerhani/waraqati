@@ -97,7 +97,8 @@ void main() {
       d.questions[1].branches[1].picked.add(sample('7', QType.trueFalse));
       d.header.show = false;
       d.header.scale = 2;
-      d.header.studentLine = false;
+      d.header.studentName = false;
+      d.header.directorate = false;
       final back = ExamDraft.fromJson(
           jsonDecode(jsonEncode(d.toJson())) as Map<String, dynamic>);
       expect(back.school, 'متوسطة النور');
@@ -106,8 +107,17 @@ void main() {
       expect(back.questions[1].branches[1].picked.first.id, '7');
       expect(back.header.show, isFalse);
       expect(back.header.scale, 2);
-      expect(back.header.studentLine, isFalse);
+      expect(back.header.studentName, isFalse);
+      expect(back.header.directorate, isFalse);
+      expect(back.header.section, isTrue);
       expect(back.header.title, isTrue);
+    });
+
+    test('الترويسة القديمة: سطر الطالب يتحول إلى ثلاثة خيارات', () {
+      final h = HeaderOptions.fromJson({'studentLine': false});
+      expect(h.studentName, isFalse);
+      expect(h.section, isFalse);
+      expect(h.date, isFalse);
     });
 
     test('قراءة ورقة بصيغة الإصدار الأول (بدون فروع)', () {

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import 'bank_tab.dart';
 import 'home_tab.dart';
 import 'papers_tab.dart';
 import 'settings_tab.dart';
 
-/// الهيكل الرئيسي: أربع تبويبات في الشريط السفلي.
+/// الهيكل الرئيسي: ثلاث تبويبات في الشريط السفلي.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -26,8 +25,7 @@ class _HomeShellState extends State<HomeShell> {
         child: IndexedStack(
           index: _index,
           children: [
-            HomeTab(onSeeAllPapers: () => goTo(2)),
-            const BankTab(),
+            HomeTab(onSeeAllPapers: () => goTo(1)),
             const PapersTab(),
             const SettingsTab(),
           ],
@@ -41,11 +39,6 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(Icons.home_outlined, color: kMuted),
             selectedIcon: Icon(Icons.home, color: kTeal),
             label: 'الرئيسية',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.layers_outlined, color: kMuted),
-            selectedIcon: Icon(Icons.layers, color: kTeal),
-            label: 'بنك الأسئلة',
           ),
           NavigationDestination(
             icon: Icon(Icons.description_outlined, color: kMuted),

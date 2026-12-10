@@ -80,9 +80,9 @@ class HomeTab extends StatelessWidget {
         Row(children: [
           Expanded(
               child: _Stat(
-                  icon: Icons.layers,
-                  value: '${s.bank.length}',
-                  label: 'سؤال في البنك')),
+                  icon: Icons.edit_note,
+                  value: '${s.papers.fold<int>(0, (a, p) => a + p.pickedCount)}',
+                  label: 'سؤال كتبته')),
           const SizedBox(width: 12),
           Expanded(
               child: _Stat(

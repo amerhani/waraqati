@@ -14,13 +14,15 @@ class PreviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pt = context.watch<AppState>().paperFontPt;
+    final st = context.watch<AppState>();
+    final pt = st.paperFontPt;
+    final logo = st.logoB64;
     return Scaffold(
       appBar: AppBar(title: const Text('معاينة الورقة')),
       body: PdfPreview(
         // يُعاد بناء الملف عند تغيّر حجم الخط.
         key: ValueKey(pt),
-        build: (_) => PdfBuilder(draft, fontPt: pt).build(),
+        build: (_) => PdfBuilder(draft, fontPt: pt, logoB64: logo).build(),
         canChangePageFormat: false,
         canChangeOrientation: false,
         canDebug: false,

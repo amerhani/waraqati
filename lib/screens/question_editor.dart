@@ -5,14 +5,20 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
 
+class EditorResult {
+  const EditorResult(this.question, {this.another = false});
+  final Question question;
+  final bool another;
+}
+
 /// نافذة كتابة سؤال جديد أو تعديل سؤال موجود. تُرجع السؤال أو null عند الإلغاء.
-Future<Question?> showQuestionEditor(
+Future<EditorResult?> showQuestionEditor(
   BuildContext context, {
   Question? existing,
   QType? type,
   String subject = '',
 }) {
-  return showModalBottomSheet<Question>(
+  return showModalBottomSheet<EditorResult>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -35,12 +41,10 @@ class _Editor extends StatefulWidget {
 
 class _EditorState extends State<_Editor> {
   late QType _type;
-  late Difficulty _diff;
   late int _correct;
   late String _tf;
   final _text = TextEditingController();
   final _answer = TextEditingController();
-  final _chapter = TextEditingController(text: '1');
   final _subject = TextEditingController();
   final List<TextEditingController> _opts =
       List.generate(4, (_) => TextEditingController());
@@ -52,13 +56,11 @@ class _EditorState extends State<_Editor> {
     super.initState();
     final q = widget.existing;
     _type = q?.type ?? widget.type ?? QType.mcq;
-    _diff = q?.difficulty ?? Difficulty.medium;
     _correct = q?.correct ?? 0;
     _tf = (q?.type == QType.trueFalse && q!.answer == 'خطأ') ? 'خطأ' : 'صح';
     _subject.text = q?.subject ?? widget.subject;
     if (q != null) {
       _text.text = q.text;
-      _chapter.text = '${q.chapter}';
       if (q.type == QType.mcq) {
         for (var i = 0; i < 4 && i < q.options.length; i++) {
           _opts[i].text = q.options[i];
@@ -73,7 +75,6 @@ class _EditorState extends State<_Editor> {
   void dispose() {
     _text.dispose();
     _answer.dispose();
-    _chapter.dispose();
     _subject.dispose();
     for (final c in _opts) {
       c.dispose();
@@ -81,7 +82,7 @@ class _EditorState extends State<_Editor> {
     super.dispose();
   }
 
-  void _save() {
+  void _save({bool another = false}) {
     final text = _text.text.trim();
     if (text.isEmpty) {
       snack(context, 'اكتب نص السؤال.');
@@ -116,6 +117,7 @@ class _EditorState extends State<_Editor> {
     }
     Navigator.pop(
       context,
+      EditorResult(
       Question(
         id: widget.existing?.id ?? newId(),
         text: text,
@@ -124,8 +126,10 @@ class _EditorState extends State<_Editor> {
         options: options,
         correct: _type == QType.mcq ? _correct : 0,
         answer: answer,
-        difficulty: _diff,
-        chapter: int.tryParse(_chapter.text.trim()) ?? 1,
+        difficulty: widget.existing?.difficulty ?? Difficulty.medium,
+        chapter: widget.existing?.chapter ?? 1,
+      ),
+      another: another,
       ),
     );
   }
@@ -220,35 +224,6 @@ class _EditorState extends State<_Editor> {
                     controller: _answer,
                     maxLines: 3,
                   ),
-                const SizedBox(height: 14),
-                const Text('الصعوبة',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final df in Difficulty.values)
-                    Pill(
-                      label: df.label,
-                      selected: _diff == df,
-                      onTap: () => setState(() => _diff = df),
-                    ),
-                ]),
-                const SizedBox(height: 14),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    flex: 3,
-                    child: LabeledField(label: 'المادة', controller: _subject),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: LabeledField(
-                      label: 'الفصل / الوحدة',
-                      controller: _chapter,
-                      keyboardType: TextInputType.number,
-                    ),
-                  ),
-                ]),
               ],
             ),
           ),
@@ -258,6 +233,11 @@ class _EditorState extends State<_Editor> {
               outlined: true,
               onPressed: () => Navigator.pop(context),
             ),
+            if (widget.existing == null)
+              BigButton(
+                  label: 'حفظ وإضافة آخر',
+                  outlined: true,
+                  onPressed: () => _save(another: true)),
             BigButton(label: 'حفظ السؤال', onPressed: _save),
           ]),
         ],

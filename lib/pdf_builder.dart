@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -34,15 +35,27 @@ class _Q {
 
 /// يبني ملف PDF للامتحان: نموذج A، ونموذج B (إن طُلب)، وصفحات الإجابات (إن طُلبت).
 class PdfBuilder {
-  PdfBuilder(this.draft, {required this.fontPt});
+  PdfBuilder(this.draft, {required this.fontPt, this.logoB64});
 
   final ExamDraft draft;
   final double fontPt;
+
+  /// شعار اختياري (base64). يظهر فقط إذا فعّل المدرس خيار الشعار.
+  final String? logoB64;
+  pw.MemoryImage? _logo;
 
   late final pw.Font _regular;
   late final pw.Font _bold;
 
   Future<void> _loadFonts() async {
+    final l = logoB64;
+    if (l != null && l.isNotEmpty && draft.header.logo) {
+      try {
+        _logo = pw.MemoryImage(base64Decode(l));
+      } catch (_) {
+        _logo = null;
+      }
+    }
     _regular = pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Regular.ttf'));
     _bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Bold.ttf'));
   }
@@ -177,62 +190,97 @@ class PdfBuilder {
         child: pw.Text(label, style: pw.TextStyle(fontSize: 10.5, font: _bold)),
       );
 
-  /// ترويسة مضغوطة: ثلاثة أسطر فقط فوق خط واحد، فلا تتجاوز نحو 12% من الصفحة.
-  /// السطر 1: الجهة والمديرية والمدرسة (يمين) ونموذج A/B (يسار).
-  /// السطر 2: نوع الامتحان والمادة والصف والزمن والدرجة.
-  /// السطر 3: اسم الطالب والشعبة والتاريخ.
+  /// ترويسة مضغوطة (أقل من نحو 15% من الصفحة) من ثلاثة أعمدة فوق خط واحد:
+  /// يمين: الجهة والمديرية والمدرسة. وسط: الشعار ونوع الامتحان ونموذج A/B.
+  /// يسار: المادة والصف والزمن والدرجة. وتحتها سطر اسم الطالب والشعبة والتاريخ.
+  /// كل جزء اختياري، والأجزاء المحذوفة لا تترك فراغاً.
   pw.Widget? _headerBlock(String modelLabel) {
     final h = draft.header;
     if (!h.show) return null;
     final size = const [9.0, 10.5, 12.0][h.scale.clamp(0, 2).toInt()];
     final st = pw.TextStyle(fontSize: size, font: _bold);
-    pw.Widget t(String s) =>
-        pw.Text(s, style: st, textAlign: pw.TextAlign.right);
+    pw.Widget line(String s, pw.TextAlign a) =>
+        pw.Text(s, style: st, textAlign: a);
 
-    final inst = <String>[
+    final right = <String>[
       if (h.ministry && draft.ministry.trim().isNotEmpty) draft.ministry.trim(),
       if (h.directorate && draft.directorate.trim().isNotEmpty)
-        'مديرية ${draft.directorate.trim()}',
+        draft.directorate.trim(),
       if (h.school && draft.school.trim().isNotEmpty) draft.school.trim(),
     ];
-    final info = <String>[
-      if (h.title) draft.titleText,
+    final left = <String>[
       if (h.subject) 'المادة: ${draft.subject}',
       if (h.grade) 'الصف: ${draft.grade}',
       if (h.time) 'الزمن: ${_ar(draft.minutes)} دقيقة',
       if (h.marks) 'الدرجة: ${_ar(draft.totalMarks)}',
     ];
+    final title = h.title ? draft.titleText.trim() : '';
+    final center = <pw.Widget>[
+      if (_logo != null)
+        pw.SizedBox(
+            width: 46,
+            height: 46,
+            child: pw.Image(_logo!, fit: pw.BoxFit.contain)),
+      if (title.isNotEmpty)
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 2),
+          child: line(title, pw.TextAlign.center),
+        ),
+      if (modelLabel.isNotEmpty)
+        pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 2),
+            child: _modelBox(modelLabel)),
+    ];
 
     final rows = <pw.Widget>[];
-    void gap() {
+    if (right.isNotEmpty || left.isNotEmpty || center.isNotEmpty) {
+      rows.add(pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(
+            flex: 3,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                for (final s in right)
+                  pw.Padding(
+                      padding: const pw.EdgeInsets.only(bottom: 1.5),
+                      child: line(s, pw.TextAlign.right)),
+              ],
+            ),
+          ),
+          pw.Expanded(
+            flex: 2,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
+              children: center,
+            ),
+          ),
+          pw.Expanded(
+            flex: 3,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                for (final s in left)
+                  pw.Padding(
+                      padding: const pw.EdgeInsets.only(bottom: 1.5),
+                      child: line(s, pw.TextAlign.left)),
+              ],
+            ),
+          ),
+        ],
+      ));
+    }
+    final student = <String>[
+      if (h.studentName) 'اسم الطالب: ............................................',
+      if (h.section) 'الشعبة: ........',
+      if (h.date) 'التاريخ: ....../....../......',
+    ];
+    if (student.isNotEmpty) {
       if (rows.isNotEmpty) rows.add(pw.SizedBox(height: 3));
-    }
-
-    if (inst.isNotEmpty || modelLabel.isNotEmpty) {
-      rows.add(pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.center,
-        children: [
-          pw.Expanded(child: t(inst.join(' · '))),
-          if (modelLabel.isNotEmpty) _modelBox(modelLabel),
-        ],
-      ));
-    }
-    if (info.isNotEmpty) {
-      gap();
       rows.add(pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: info.map(t).toList(),
-      ));
-    }
-    if (h.studentLine) {
-      gap();
-      rows.add(pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          t('اسم الطالب: ............................................'),
-          t('الشعبة: ........'),
-          t('التاريخ: ....../....../......'),
-        ],
+        children: [for (final s in student) line(s, pw.TextAlign.right)],
       ));
     }
     if (rows.isEmpty) return null;
@@ -241,7 +289,8 @@ class PdfBuilder {
       decoration: const pw.BoxDecoration(
         border: pw.Border(bottom: pw.BorderSide(width: 1.4)),
       ),
-      child: pw.Column(children: rows),
+      child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: rows),
     );
   }
 
@@ -295,7 +344,7 @@ class PdfBuilder {
 
   List<pw.Widget> _branchItems(_Br b, pw.TextStyle base) {
     if (b.items.isEmpty) {
-      return [pw.Text('(لم تُختر أسئلة لهذا الفرع)', style: base)];
+      return [pw.Text('(لم تُكتب أسئلة لهذا الفرع)', style: base)];
     }
     return [
       for (var k = 0; k < b.items.length; k++)

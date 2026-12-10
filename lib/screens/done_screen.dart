@@ -10,6 +10,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
+import 'fill_screen.dart';
 import 'header_screen.dart';
 import 'preview_screen.dart';
 
@@ -44,10 +45,12 @@ class _DoneScreenState extends State<DoneScreen> {
 
   Future<void> _run(Future<void> Function(Uint8List bytes) action) async {
     if (_busy) return;
-    final pt = context.read<AppState>().paperFontPt;
+    final st = context.read<AppState>();
+    final pt = st.paperFontPt;
+    final logo = st.logoB64;
     setState(() => _busy = true);
     try {
-      final bytes = await PdfBuilder(d, fontPt: pt).build();
+      final bytes = await PdfBuilder(d, fontPt: pt, logoB64: logo).build();
       await action(bytes);
     } catch (e) {
       if (mounted) snack(context, 'تعذّر إنشاء الملف: $e');
@@ -135,10 +138,45 @@ class _DoneScreenState extends State<DoneScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text('الأسئلة',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w700)),
+                      Text('عدّل نص أي سؤال أو احذفه أو أضف غيره.',
+                          style: TextStyle(fontSize: 13, color: kMuted)),
+                    ],
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) =>
+                            FillScreen(draft: d, step: 0, editing: true)));
+                    _persist();
+                    if (mounted) setState(() {});
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    foregroundColor: kTeal,
+                    side: const BorderSide(color: kTeal, width: 1.5),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('تعديل',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            AppCard(
+              child: Row(children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text('ترويسة الورقة',
                           style: TextStyle(
                               fontSize: 15, fontWeight: FontWeight.w700)),
-                      Text('غيّر حجمها، أو احذف أي سطر منها.',
+                      Text('أضف الشعار أو احذف أي جزء منها.',
                           style: TextStyle(fontSize: 13, color: kMuted)),
                     ],
                   ),

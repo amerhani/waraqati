@@ -181,7 +181,7 @@ class FillStep {
   final int b;
 }
 
-/// خيارات ترويسة الورقة: ما يظهر منها وحجمها.
+/// خيارات ترويسة الورقة: ما يظهر منها وحجمها. كل جزء اختياري.
 class HeaderOptions {
   HeaderOptions();
 
@@ -195,16 +195,19 @@ class HeaderOptions {
   bool ministry = true;
   bool directorate = true;
   bool school = true;
+
+  /// شعار يرفعه المدرس من جهازه.
+  bool logo = true;
+
+  /// عنوان الامتحان (مثل: امتحان شهري).
+  bool title = true;
   bool subject = true;
   bool grade = true;
   bool time = true;
   bool marks = true;
-
-  /// سطر اسم الطالب والشعبة والتاريخ.
-  bool studentLine = true;
-
-  /// عنوان الامتحان (مثل: امتحان شهري).
-  bool title = true;
+  bool studentName = true;
+  bool section = true;
+  bool date = true;
 
   /// جملة "أجب عن جميع الأسئلة".
   bool instruction = true;
@@ -215,28 +218,36 @@ class HeaderOptions {
         'ministry': ministry,
         'directorate': directorate,
         'school': school,
+        'logo': logo,
+        'title': title,
         'subject': subject,
         'grade': grade,
         'time': time,
         'marks': marks,
-        'studentLine': studentLine,
-        'title': title,
+        'studentName': studentName,
+        'section': section,
+        'date': date,
         'instruction': instruction,
       };
 
   factory HeaderOptions.fromJson(Map<String, dynamic> j) {
     final h = HeaderOptions();
+    // الإصدارات القديمة كان فيها مفتاح واحد لسطر الطالب كاملاً.
+    final legacyStudent = j['studentLine'] as bool?;
     h.show = (j['show'] as bool?) ?? true;
     h.scale = ((j['scale'] as int?) ?? 1).clamp(0, 2).toInt();
     h.ministry = (j['ministry'] as bool?) ?? true;
     h.directorate = (j['directorate'] as bool?) ?? true;
     h.school = (j['school'] as bool?) ?? true;
+    h.logo = (j['logo'] as bool?) ?? true;
+    h.title = (j['title'] as bool?) ?? true;
     h.subject = (j['subject'] as bool?) ?? true;
     h.grade = (j['grade'] as bool?) ?? true;
     h.time = (j['time'] as bool?) ?? true;
     h.marks = (j['marks'] as bool?) ?? true;
-    h.studentLine = (j['studentLine'] as bool?) ?? true;
-    h.title = (j['title'] as bool?) ?? true;
+    h.studentName = (j['studentName'] as bool?) ?? legacyStudent ?? true;
+    h.section = (j['section'] as bool?) ?? legacyStudent ?? true;
+    h.date = (j['date'] as bool?) ?? legacyStudent ?? true;
     h.instruction = (j['instruction'] as bool?) ?? true;
     return h;
   }
@@ -265,6 +276,12 @@ class ExamDraft {
         header = header ?? HeaderOptions(),
         createdAt = createdAt ?? DateTime.now() {
     if (questions == null) autoDistribute();
+  }
+
+  static String _fullDirectorate(String v) {
+    final t = v.trim();
+    if (t.isEmpty || t.startsWith('مديرية')) return t;
+    return 'مديرية $t';
   }
 
   static List<ExamQuestion> _defaultQuestions() => kDefaultTypes
@@ -451,7 +468,7 @@ class ExamDraft {
     return ExamDraft(
       id: (j['id'] as String?) ?? newId(),
       ministry: (j['ministry'] as String?) ?? 'وزارة التربية',
-      directorate: (j['directorate'] as String?) ?? '',
+      directorate: _fullDirectorate((j['directorate'] as String?) ?? ''),
       school: (j['school'] as String?) ?? '',
       subject: (j['subject'] as String?) ?? '',
       grade: (j['grade'] as String?) ?? '',

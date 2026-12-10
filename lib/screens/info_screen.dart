@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/header_editor.dart';
 import 'questions_screen.dart';
 
 const _grades = [
@@ -15,7 +16,7 @@ const _grades = [
 ];
 const _kinds = ['يومي', 'شهري', 'نصف السنة', 'نهائي'];
 
-/// الخطوة 1: معلومات الورقة.
+/// الخطوة 1: معلومات الورقة وترويستها (كل جزء من الترويسة اختياري).
 class InfoScreen extends StatefulWidget {
   const InfoScreen({super.key, required this.draft});
 
@@ -26,8 +27,6 @@ class InfoScreen extends StatefulWidget {
 }
 
 class _InfoScreenState extends State<InfoScreen> {
-  late final TextEditingController _school;
-  late final TextEditingController _directorate;
   late final TextEditingController _subject;
   late final TextEditingController _total;
   late final TextEditingController _minutes;
@@ -39,8 +38,6 @@ class _InfoScreenState extends State<InfoScreen> {
   @override
   void initState() {
     super.initState();
-    _school = TextEditingController(text: d.school);
-    _directorate = TextEditingController(text: d.directorate);
     _subject = TextEditingController(text: d.subject);
     _total = TextEditingController(text: '${d.totalMarks}');
     _minutes = TextEditingController(text: '${d.minutes}');
@@ -50,8 +47,6 @@ class _InfoScreenState extends State<InfoScreen> {
 
   @override
   void dispose() {
-    _school.dispose();
-    _directorate.dispose();
     _subject.dispose();
     _total.dispose();
     _minutes.dispose();
@@ -79,8 +74,6 @@ class _InfoScreenState extends State<InfoScreen> {
       return;
     }
     d
-      ..school = _school.text.trim()
-      ..directorate = _directorate.text.trim()
       ..subject = _subject.text.trim()
       ..totalMarks = total
       ..minutes = minutes;
@@ -111,14 +104,7 @@ class _InfoScreenState extends State<InfoScreen> {
                 const Text('معلومات الورقة',
                     style:
                         TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-                const Text('تظهر هذه البيانات في ترويسة ورقة الأسئلة.',
-                    style: TextStyle(fontSize: 14, color: kMuted)),
                 const SizedBox(height: 16),
-                LabeledField(label: 'اسم المدرسة', controller: _school),
-                const SizedBox(height: 14),
-                LabeledField(
-                    label: 'المديرية (اختياري)', controller: _directorate),
-                const SizedBox(height: 14),
                 LabeledField(label: 'المادة', controller: _subject),
                 const SizedBox(height: 14),
                 const Text('الصف',
@@ -179,6 +165,15 @@ class _InfoScreenState extends State<InfoScreen> {
                     ),
                   ),
                 ]),
+                const SizedBox(height: 24),
+                const Text('ترويسة الورقة',
+                    style:
+                        TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                const Text(
+                    'كل جزء اختياري: أوقف ما لا تريده، أو أضف الشعار واسم المديرية.',
+                    style: TextStyle(fontSize: 14, color: kMuted, height: 1.6)),
+                const SizedBox(height: 12),
+                HeaderEditor(draft: d, onChanged: () {}),
               ],
             ),
           ),

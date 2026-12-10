@@ -28,6 +28,7 @@ class _HeaderEditorState extends State<HeaderEditor> {
   late final TextEditingController _directorate;
   late final TextEditingController _school;
   late final TextEditingController _title;
+  late final TextEditingController _note;
 
   ExamDraft get d => widget.draft;
   HeaderOptions get h => d.header;
@@ -39,6 +40,7 @@ class _HeaderEditorState extends State<HeaderEditor> {
     _directorate = TextEditingController(text: d.directorate);
     _school = TextEditingController(text: d.school);
     _title = TextEditingController(text: d.customTitle);
+    _note = TextEditingController(text: d.header.note);
   }
 
   @override
@@ -47,6 +49,7 @@ class _HeaderEditorState extends State<HeaderEditor> {
     _directorate.dispose();
     _school.dispose();
     _title.dispose();
+    _note.dispose();
     super.dispose();
   }
 
@@ -178,7 +181,7 @@ class _HeaderEditorState extends State<HeaderEditor> {
                   controller: _school,
                   shown: h.school,
                   onShown: (v) => _set(() => h.school = v),
-                  hint: 'مثال: متوسطة النور للبنين',
+                  hint: 'مثال: متوسطة الباسقات للبنين',
                   onText: (v) {
                     d.school = v;
                     widget.onChanged();
@@ -295,10 +298,21 @@ class _HeaderEditorState extends State<HeaderEditor> {
         ],
         const SizedBox(height: 12),
         AppCard(
-          child: SwitchRow(
-            title: 'جملة "أجب عن جميع الأسئلة"',
-            value: h.instruction,
-            onChanged: (v) => _set(() => h.instruction = v),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _textLine(
+                label: 'ملاحظة للطلاب (تحت الترويسة)',
+                controller: _note,
+                shown: h.instruction,
+                onShown: (v) => _set(() => h.instruction = v),
+                hint: 'مثال: أجب عن جميع الأسئلة، أو: أجب عن خمسة أسئلة فقط',
+                onText: (v) {
+                  h.note = v;
+                  widget.onChanged();
+                },
+              ),
+            ],
           ),
         ),
       ],

@@ -161,11 +161,12 @@ class PdfBuilder {
                   style: pw.TextStyle(fontSize: titleSize, font: _bold)),
             ),
         ],
-        if (h.instruction)
+        if (h.instruction && h.note.trim().isNotEmpty)
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 3),
             child: pw.Center(
-              child: pw.Text('أجب عن جميع الأسئلة الآتية.',
+              child: pw.Text(h.note.trim(),
+                  textAlign: pw.TextAlign.center,
                   style: pw.TextStyle(fontSize: fontPt - 2)),
             ),
           ),

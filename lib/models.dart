@@ -212,6 +212,10 @@ class HeaderOptions {
   /// جملة "أجب عن جميع الأسئلة".
   bool instruction = true;
 
+  /// نص الملاحظة التي تظهر أسفل الترويسة (يكتبها المدرس).
+  String note = defaultNote;
+  static const defaultNote = 'أجب عن جميع الأسئلة الآتية.';
+
   Map<String, dynamic> toJson() => {
         'show': show,
         'scale': scale,
@@ -228,6 +232,7 @@ class HeaderOptions {
         'section': section,
         'date': date,
         'instruction': instruction,
+        'note': note,
       };
 
   factory HeaderOptions.fromJson(Map<String, dynamic> j) {
@@ -249,6 +254,7 @@ class HeaderOptions {
     h.section = (j['section'] as bool?) ?? legacyStudent ?? true;
     h.date = (j['date'] as bool?) ?? legacyStudent ?? true;
     h.instruction = (j['instruction'] as bool?) ?? true;
+    h.note = (j['note'] as String?) ?? HeaderOptions.defaultNote;
     return h;
   }
 }

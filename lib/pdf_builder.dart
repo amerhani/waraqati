@@ -104,11 +104,11 @@ class PdfBuilder {
     final h = draft.header;
     final base = pw.TextStyle(fontSize: fontPt, lineSpacing: 2);
     final titleSize = fontPt + const [3.0, 5.0, 7.0][h.scale.clamp(0, 2).toInt()];
-    final head = _headerBlock();
+    final head = _headerBlock(modelLabel);
     return pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
       textDirection: pw.TextDirection.rtl,
-      margin: const pw.EdgeInsets.fromLTRB(36, 30, 36, 30),
+      margin: const pw.EdgeInsets.fromLTRB(36, 24, 36, 28),
       maxPages: 40,
       header: (ctx) => ctx.pageNumber == 1
           ? pw.SizedBox()
@@ -137,33 +137,26 @@ class PdfBuilder {
         ],
       ),
       build: (ctx) => [
-        if (modelLabel.isNotEmpty)
-          pw.Align(
-            alignment: pw.Alignment.centerLeft,
-            child: pw.Container(
-              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(width: 1),
-                borderRadius: pw.BorderRadius.circular(4),
-              ),
-              child: pw.Text(modelLabel,
-                  style: pw.TextStyle(fontSize: 11, font: _bold)),
+        if (head != null)
+          head
+        else ...[
+          if (modelLabel.isNotEmpty)
+            pw.Align(alignment: pw.Alignment.centerLeft, child: _modelBox(modelLabel)),
+          if (h.title)
+            pw.Center(
+              child: pw.Text(draft.titleText,
+                  style: pw.TextStyle(fontSize: titleSize, font: _bold)),
             ),
-          ),
-        if (head != null) head,
-        if (h.title) ...[
-          pw.SizedBox(height: 6),
-          pw.Center(
-            child: pw.Text(draft.titleText,
-                style: pw.TextStyle(fontSize: titleSize, font: _bold)),
-          ),
         ],
         if (h.instruction)
-          pw.Center(
-            child: pw.Text('أجب عن جميع الأسئلة الآتية.',
-                style: pw.TextStyle(fontSize: fontPt - 1)),
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 3),
+            child: pw.Center(
+              child: pw.Text('أجب عن جميع الأسئلة الآتية.',
+                  style: pw.TextStyle(fontSize: fontPt - 2)),
+            ),
           ),
-        pw.SizedBox(height: 8),
+        pw.SizedBox(height: 4),
         ...List.generate(
             questions.length, (i) => _questionBlock(i, questions[i], base)),
         pw.SizedBox(height: 10),
@@ -175,60 +168,81 @@ class PdfBuilder {
     );
   }
 
-  /// ترويسة الورقة حسب خيارات المدرس (يُرجع null إن كانت محذوفة).
-  pw.Widget? _headerBlock() {
+  pw.Widget _modelBox(String label) => pw.Container(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(width: 1),
+          borderRadius: pw.BorderRadius.circular(4),
+        ),
+        child: pw.Text(label, style: pw.TextStyle(fontSize: 10.5, font: _bold)),
+      );
+
+  /// ترويسة مضغوطة: ثلاثة أسطر فقط فوق خط واحد، فلا تتجاوز نحو 12% من الصفحة.
+  /// السطر 1: الجهة والمديرية والمدرسة (يمين) ونموذج A/B (يسار).
+  /// السطر 2: نوع الامتحان والمادة والصف والزمن والدرجة.
+  /// السطر 3: اسم الطالب والشعبة والتاريخ.
+  pw.Widget? _headerBlock(String modelLabel) {
     final h = draft.header;
     if (!h.show) return null;
-    final size = const [9.5, 11.0, 13.0][h.scale.clamp(0, 2).toInt()];
+    final size = const [9.0, 10.5, 12.0][h.scale.clamp(0, 2).toInt()];
     final st = pw.TextStyle(fontSize: size, font: _bold);
+    pw.Widget t(String s) =>
+        pw.Text(s, style: st, textAlign: pw.TextAlign.right);
 
-    final left = <String>[
+    final inst = <String>[
       if (h.ministry && draft.ministry.trim().isNotEmpty) draft.ministry.trim(),
       if (h.directorate && draft.directorate.trim().isNotEmpty)
         'مديرية ${draft.directorate.trim()}',
       if (h.school && draft.school.trim().isNotEmpty) draft.school.trim(),
     ];
-    final right = <String>[
+    final info = <String>[
+      if (h.title) draft.titleText,
       if (h.subject) 'المادة: ${draft.subject}',
       if (h.grade) 'الصف: ${draft.grade}',
       if (h.time) 'الزمن: ${_ar(draft.minutes)} دقيقة',
       if (h.marks) 'الدرجة: ${_ar(draft.totalMarks)}',
     ];
 
-    pw.Widget col(List<String> lines) => pw.Expanded(
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: lines.map((l) => pw.Text(l, style: st)).toList(),
-          ),
-        );
-
     final rows = <pw.Widget>[];
-    if (left.isNotEmpty || right.isNotEmpty) {
-      rows.add(pw.Container(
-        padding: const pw.EdgeInsets.only(bottom: 8),
-        decoration: const pw.BoxDecoration(
-          border: pw.Border(bottom: pw.BorderSide(width: 1.6)),
-        ),
-        child: pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [col(left), pw.SizedBox(width: 10), col(right)],
-        ),
+    void gap() {
+      if (rows.isNotEmpty) rows.add(pw.SizedBox(height: 3));
+    }
+
+    if (inst.isNotEmpty || modelLabel.isNotEmpty) {
+      rows.add(pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Expanded(child: t(inst.join(' · '))),
+          if (modelLabel.isNotEmpty) _modelBox(modelLabel),
+        ],
+      ));
+    }
+    if (info.isNotEmpty) {
+      gap();
+      rows.add(pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: info.map(t).toList(),
       ));
     }
     if (h.studentLine) {
-      rows.add(pw.SizedBox(height: 8));
+      gap();
       rows.add(pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text('اسم الطالب: ........................................',
-              style: st),
-          pw.Text('الشعبة: ..........', style: st),
-          pw.Text('التاريخ: ....../....../......', style: st),
+          t('اسم الطالب: ............................................'),
+          t('الشعبة: ........'),
+          t('التاريخ: ....../....../......'),
         ],
       ));
     }
     if (rows.isEmpty) return null;
-    return pw.Column(children: rows);
+    return pw.Container(
+      padding: const pw.EdgeInsets.only(bottom: 4),
+      decoration: const pw.BoxDecoration(
+        border: pw.Border(bottom: pw.BorderSide(width: 1.4)),
+      ),
+      child: pw.Column(children: rows),
+    );
   }
 
   pw.Widget _bar(String title, int marks, {bool sub = false}) {
@@ -244,6 +258,7 @@ class PdfBuilder {
         children: [
           pw.Expanded(
             child: pw.Text(title,
+                textAlign: pw.TextAlign.right,
                 style: pw.TextStyle(
                     fontSize: sub ? fontPt : fontPt + 0.5, font: _bold)),
           ),
@@ -273,7 +288,7 @@ class PdfBuilder {
       }
     }
     return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: children,
     );
   }
@@ -302,9 +317,10 @@ class PdfBuilder {
         return pw.Padding(
           padding: pad,
           child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              pw.Text('$num${it.q.text}', style: base),
+              pw.Text('$num${it.q.text}',
+                  style: base, textAlign: pw.TextAlign.right),
               pw.Padding(
                 padding: const pw.EdgeInsets.only(right: 14, top: 1),
                 child: pw.Wrap(spacing: 22, runSpacing: 1, children: opts),
@@ -315,20 +331,23 @@ class PdfBuilder {
       case QType.trueFalse:
         return pw.Padding(
           padding: pad,
-          child: pw.Text('$num${it.q.text}   ( ................ )', style: base),
+          child: pw.Text('$num${it.q.text}   ( ................ )',
+              style: base, textAlign: pw.TextAlign.right),
         );
       case QType.fillBlank:
         return pw.Padding(
           padding: pad,
-          child: pw.Text('$num${it.q.text}', style: base),
+          child: pw.Text('$num${it.q.text}',
+              style: base, textAlign: pw.TextAlign.right),
         );
       case QType.explain:
         return pw.Padding(
           padding: pad,
           child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              pw.Text('$num${it.q.text}', style: base),
+              pw.Text('$num${it.q.text}',
+                  style: base, textAlign: pw.TextAlign.right),
               pw.SizedBox(height: fontPt * 2.2),
             ],
           ),
@@ -337,9 +356,10 @@ class PdfBuilder {
         return pw.Padding(
           padding: pad,
           child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              pw.Text('$num${it.q.text}', style: base),
+              pw.Text('$num${it.q.text}',
+                  style: base, textAlign: pw.TextAlign.right),
               pw.SizedBox(height: fontPt * 4.5),
             ],
           ),

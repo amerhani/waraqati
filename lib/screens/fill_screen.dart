@@ -1,0 +1,308 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../models.dart';
+import '../state.dart';
+import '../theme.dart';
+import '../util.dart';
+import '../widgets/common.dart';
+import 'done_screen.dart';
+import 'question_editor.dart';
+
+/// الخطوة 3: تعبئة كل سؤال بفقرات من البنك أو بكتابة فقرة جديدة.
+class FillScreen extends StatefulWidget {
+  const FillScreen({super.key, required this.draft, required this.index});
+
+  final ExamDraft draft;
+  final int index;
+
+  @override
+  State<FillScreen> createState() => _FillScreenState();
+}
+
+class _FillScreenState extends State<FillScreen> {
+  Difficulty? _diff;
+  bool _allSubjects = false;
+
+  ExamDraft get d => widget.draft;
+  int get i => widget.index;
+  bool get isLast => i == d.count - 1;
+  List<Question> get picked => d.picked[i];
+
+  bool _isPicked(Question q) => picked.any((p) => p.id == q.id);
+
+  void _toggle(Question q) {
+    setState(() {
+      if (_isPicked(q)) {
+        picked.removeWhere((p) => p.id == q.id);
+      } else {
+        picked.add(q);
+      }
+    });
+  }
+
+  Future<void> _write() async {
+    final state = context.read<AppState>();
+    final q = await showQuestionEditor(
+      context,
+      type: d.types[i],
+      subject: d.subject,
+    );
+    if (q == null || !mounted) return;
+    await state.addQuestion(q);
+    setState(() => picked.add(q));
+  }
+
+  List<Question> _available(AppState s) {
+    final others = <String>{
+      for (var k = 0; k < d.count; k++)
+        if (k != i) ...d.picked[k].map((e) => e.id),
+    };
+    final subject = d.subject.trim();
+    return s.bank.where((q) {
+      if (q.type != d.types[i]) return false;
+      if (others.contains(q.id)) return false;
+      if (!_allSubjects && subject.isNotEmpty && q.subject.trim() != subject) {
+        return false;
+      }
+      if (_diff != null && q.difficulty != _diff) return false;
+      return true;
+    }).toList();
+  }
+
+  void _finish() {
+    final empty = [
+      for (var k = 0; k < d.count; k++)
+        if (d.picked[k].isEmpty) k + 1,
+    ];
+    if (empty.length == d.count) {
+      snack(context, 'لم تختر أي فقرة. اختر سؤالاً واحداً على الأقل.');
+      return;
+    }
+    if (empty.isNotEmpty) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('أسئلة بلا فقرات'),
+          content: Text(
+              'الأسئلة رقم ${empty.join('، ')} لم تُختر لها فقرات. هل تحذفها من الورقة؟'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('سأكمل تعبئتها'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: kTeal),
+              onPressed: () {
+                Navigator.pop(ctx);
+                d.removeEmptySections();
+                _openDone();
+              },
+              child: const Text('احذفها وأنشئ الورقة'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    _openDone();
+  }
+
+  void _openDone() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => DoneScreen(draft: d, isNew: true),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final list = _available(s);
+    return Scaffold(
+      appBar: AppBar(title: const Text('ورقة جديدة')),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              children: [
+                const Row(children: [
+                  Expanded(child: StepBar(step: 3)),
+                  SizedBox(width: 12),
+                  Text('الخطوة 3 من 3',
+                      style: TextStyle(fontSize: 13, color: kMuted)),
+                ]),
+                const SizedBox(height: 14),
+                Text('تعبئة السؤال ${i + 1}',
+                    style: const TextStyle(
+                        fontSize: 26, fontWeight: FontWeight.w800)),
+                Text(
+                    'السؤال ${i + 1} من ${d.count} · ${d.types[i].label} · ${marksLabel(d.marks[i])}',
+                    style: const TextStyle(fontSize: 14, color: kMuted)),
+                const SizedBox(height: 14),
+                Row(children: [
+                  Expanded(
+                    child: Text(
+                        'فقرات البنك (اخترت ${picked.length} من ${list.length + picked.where((p) => !list.any((e) => e.id == p.id)).length})',
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w700)),
+                  ),
+                  TextButton.icon(
+                    onPressed: _write,
+                    icon: const Icon(Icons.add, color: kTeal),
+                    label: const Text('كتابة سؤال',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, color: kTeal)),
+                  ),
+                ]),
+                const SizedBox(height: 4),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  Pill(
+                    label: 'كل الصعوبات',
+                    selected: _diff == null,
+                    onTap: () => setState(() => _diff = null),
+                  ),
+                  for (final df in Difficulty.values)
+                    Pill(
+                      label: df.label,
+                      selected: _diff == df,
+                      onTap: () => setState(() => _diff = df),
+                    ),
+                  Pill(
+                    label: _allSubjects ? 'كل المواد' : 'مادة ${d.subject} فقط',
+                    selected: _allSubjects,
+                    onTap: () => setState(() => _allSubjects = !_allSubjects),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+                if (list.isEmpty && picked.isEmpty)
+                  const AppCard(
+                    child: Text(
+                        'لا توجد فقرات من هذا النوع في بنكك بعد. اضغط "كتابة سؤال" لإضافة أول فقرة.',
+                        style: TextStyle(color: kMuted, height: 1.6)),
+                  ),
+                // الفقرات المختارة التي لا تظهر بسبب الفلتر تبقى ظاهرة أولاً.
+                for (final q in picked.where((p) => !list.any((e) => e.id == p.id)))
+                  _QTile(q: q, selected: true, onTap: () => _toggle(q)),
+                for (final q in list)
+                  _QTile(q: q, selected: _isPicked(q), onTap: () => _toggle(q)),
+              ],
+            ),
+          ),
+          BottomActions(children: [
+            if (!isLast)
+              BigButton(
+                label: 'السؤال التالي',
+                outlined: true,
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => FillScreen(draft: d, index: i + 1),
+                )),
+              ),
+            BigButton(
+              label: 'إنشاء الورقة',
+              icon: Icons.check,
+              onPressed: _finish,
+            ),
+          ]),
+        ],
+      ),
+    );
+  }
+}
+
+class _QTile extends StatelessWidget {
+  const _QTile({required this.q, required this.selected, required this.onTap});
+
+  final Question q;
+  final bool selected;
+  final VoidCallback onTap;
+
+  Color get _diffBg {
+    switch (q.difficulty) {
+      case Difficulty.easy:
+        return kTealBg;
+      case Difficulty.medium:
+        return const Color(0xFFFFF1D6);
+      case Difficulty.hard:
+        return const Color(0xFFFBE1DE);
+    }
+  }
+
+  Color get _diffFg {
+    switch (q.difficulty) {
+      case Difficulty.easy:
+        return const Color(0xFF0B5A4E);
+      case Difficulty.medium:
+        return const Color(0xFF7A4A00);
+      case Difficulty.hard:
+        return const Color(0xFF8A1F14);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                  color: selected ? kTeal : kLine, width: selected ? 1.5 : 1),
+            ),
+            child: Row(children: [
+              Checkbox(
+                value: selected,
+                onChanged: (_) => onTap(),
+                activeColor: kTeal,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(q.text,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 15, height: 1.5)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, children: [
+                      _Chip(q.difficulty.label, _diffBg, _diffFg),
+                      _Chip('الفصل ${q.chapter}', const Color(0xFFEEF2F1), kMuted),
+                    ]),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.label, this.bg, this.fg);
+
+  final String label;
+  final Color bg;
+  final Color fg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      child: Text(label,
+          style:
+              TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: fg)),
+    );
+  }
+}

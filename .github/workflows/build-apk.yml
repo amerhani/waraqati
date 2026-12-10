@@ -1,0 +1,43 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: flutter create --platforms=android --org com.amerhani --project-name waraqati .
+
+      - name: App name on the phone
+        run: sed -i 's/android:label="waraqati"/android:label="ورقتي"/' android/app/src/main/AndroidManifest.xml
+
+      - run: flutter pub get
+
+      - name: Tests (do not block the build)
+        run: flutter test
+        continue-on-error: true
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: waraqati-apk
+          path: build/app/outputs/flutter-apk/app-release.apk

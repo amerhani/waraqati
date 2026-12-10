@@ -9,6 +9,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -41,3 +43,13 @@ jobs:
         with:
           name: waraqati-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk waraqati.apk
+          gh release create "v1.0.${{ github.run_number }}" waraqati.apk \
+            --title "ورقتي - الإصدار ${{ github.run_number }}" \
+            --notes "ملف التثبيت لهواتف أندرويد: waraqati.apk" \
+            --latest

@@ -176,22 +176,46 @@ String branchLetter(int i) => kBranchLetters[i % kBranchLetters.length];
 
 /// فرع داخل سؤال الامتحان: له نوعه ودرجته وفقراته.
 class Branch {
-  Branch({required this.type, this.marks = 0, List<Question>? picked})
+  Branch(
+      {required this.type,
+      this.marks = 0,
+      List<Question>? picked,
+      this.instruction = '',
+      this.words = '',
+      this.lines})
       : picked = picked ?? <Question>[];
 
   QType type;
   int marks;
+
+  /// صيغة الفرع التي يكتبها المدرس (مثل: Do as required: [5 Only]). فارغة = الصيغة الافتراضية.
+  String instruction;
+
+  /// كلمات الإسقاط التي تظهر فوق فقرات الفرع (تفصلها فاصلة).
+  String words;
+
+  /// عدد أسطر الإجابة تحت كل فقرة. null = حسب نوع السؤال.
+  int? lines;
+
+  int get lineCount =>
+      lines ?? (type == QType.explain ? 1 : (type == QType.problem ? 3 : 0));
   List<Question> picked;
 
   Map<String, dynamic> toJson() => {
         'type': type.name,
         'marks': marks,
         'picked': picked.map((q) => q.toJson()).toList(),
+        'instruction': instruction,
+        'words': words,
+        if (lines != null) 'lines': lines,
       };
 
   factory Branch.fromJson(Map<String, dynamic> j) => Branch(
         type: QType.values.byName(j['type'] as String),
         marks: (j['marks'] as int?) ?? 0,
+        instruction: (j['instruction'] as String?) ?? '',
+        words: (j['words'] as String?) ?? '',
+        lines: j['lines'] as int?,
         picked: ((j['picked'] as List?) ?? const [])
             .map((q) => Question.fromJson(q as Map<String, dynamic>))
             .toList(),
@@ -200,10 +224,13 @@ class Branch {
 
 /// سؤال في الورقة (س1، س2...). له فرع واحد أو عدة فروع (أ، ب، ج).
 class ExamQuestion {
-  ExamQuestion({List<Branch>? branches})
+  ExamQuestion({List<Branch>? branches, this.title = ''})
       : branches = branches ?? <Branch>[Branch(type: QType.mcq)];
 
   List<Branch> branches;
+
+  /// عنوان السؤال الذي يكتبه المدرس (مثل: Grammar).
+  String title;
 
   /// درجة السؤال = مجموع درجات فروعه.
   int get marks => branches.fold<int>(0, (a, b) => a + b.marks);
@@ -211,9 +238,10 @@ class ExamQuestion {
   int get pickedCount => branches.fold<int>(0, (a, b) => a + b.picked.length);
 
   Map<String, dynamic> toJson() =>
-      {'branches': branches.map((b) => b.toJson()).toList()};
+      {'title': title, 'branches': branches.map((b) => b.toJson()).toList()};
 
   factory ExamQuestion.fromJson(Map<String, dynamic> j) => ExamQuestion(
+        title: (j['title'] as String?) ?? '',
         branches: ((j['branches'] as List?) ?? const [])
             .map((b) => Branch.fromJson(b as Map<String, dynamic>))
             .toList(),
@@ -489,6 +517,7 @@ class ExamDraft {
     final b = questions[qi].branches[bi];
     if (b.type != t) {
       b.type = t;
+      b.lines = null;
       b.picked = <Question>[];
     }
   }

@@ -22,15 +22,20 @@ class _Item {
 }
 
 class _Br {
-  _Br(this.type, this.marks, this.items);
+  _Br(this.type, this.marks, this.items,
+      {this.instruction = '', this.words = '', this.lines = 0});
   final QType type;
   final int marks;
   final List<_Item> items;
+  final String instruction;
+  final String words;
+  final int lines;
 }
 
 class _Q {
-  _Q(this.branches);
+  _Q(this.branches, [this.title = '']);
   final List<_Br> branches;
+  final String title;
   int get marks => branches.fold<int>(0, (a, b) => a + b.marks);
 }
 
@@ -157,9 +162,12 @@ class PdfBuilder {
             ));
           }
         }
-        brs.add(_Br(b.type, b.marks, items));
+        brs.add(_Br(b.type, b.marks, items,
+            instruction: b.instruction.trim(),
+            words: b.words.trim(),
+            lines: b.lineCount));
       }
-      out.add(_Q(brs));
+      out.add(_Q(brs, q.title.trim()));
     }
     return out;
   }
@@ -523,27 +531,33 @@ class PdfBuilder {
     );
   }
 
+  String _instr(_Br b) => b.instruction.isNotEmpty
+      ? b.instruction
+      : (en
+          ? b.type.instructionEn(b.items.length)
+          : b.type.instruction(b.items.length));
+
   pw.Widget _questionBlock(int index, _Q q, pw.TextStyle base) {
     final children = <pw.Widget>[];
+    final pre = en ? 'Q${index + 1}/' : 'س${_n(index + 1)}:';
     if (q.branches.length == 1) {
       final b = q.branches.first;
-      children.add(_bar(
-          en
-              ? 'Q${index + 1}/ ${b.type.instructionEn(b.items.length)}'
-              : 'س${_n(index + 1)}: ${b.type.instruction(b.items.length)}',
-          b.marks));
+      final text = q.title.isEmpty
+          ? '$pre ${_instr(b)}'
+          : '$pre ${q.title} - ${_instr(b)}';
+      children.add(_bar(text, b.marks));
+      children.addAll(_wordsBox(b));
       children.addAll(_branchItems(b, base));
     } else {
-      children.add(_bar(en ? 'Q${index + 1}/' : 'س${_n(index + 1)}:', q.marks,
+      children.add(_bar(q.title.isEmpty ? pre : '$pre ${q.title}', q.marks,
           showMarks: !en));
       for (var bi = 0; bi < q.branches.length; bi++) {
         final b = q.branches[bi];
         children.add(_bar(
-            en
-                ? '${_letter(bi)}/ ${b.type.instructionEn(b.items.length)}'
-                : '${_letter(bi)}) ${b.type.instruction(b.items.length)}',
+            en ? '${_letter(bi)}/ ${_instr(b)}' : '${_letter(bi)}) ${_instr(b)}',
             b.marks,
             sub: true));
+        children.addAll(_wordsBox(b));
         children.addAll(_branchItems(b, base));
       }
     }
@@ -553,6 +567,30 @@ class PdfBuilder {
     );
   }
 
+  /// كلمات الإسقاط فوق فقرات الفرع.
+  List<pw.Widget> _wordsBox(_Br b) {
+    if (b.words.isEmpty) return const [];
+    final parts = b.words.contains(RegExp(r'[,،\n]'))
+        ? b.words.split(RegExp(r'[,،\n]+'))
+        : b.words.split(RegExp(r'\s+'));
+    final ws = parts.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    if (ws.isEmpty) return const [];
+    return [
+      pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        child: pw.Wrap(
+          alignment: pw.WrapAlignment.center,
+          spacing: 16,
+          runSpacing: 3,
+          children: [
+            for (final w in ws)
+              _t(w, style: pw.TextStyle(fontSize: fontPt, font: _bold)),
+          ],
+        ),
+      ),
+    ];
+  }
+
   List<pw.Widget> _branchItems(_Br b, pw.TextStyle base) {
     if (b.items.isEmpty) {
       return [_t(en ? '(No questions in this part)' : '(لم تُكتب أسئلة لهذا الفرع)',
@@ -560,7 +598,7 @@ class PdfBuilder {
     }
     return [
       for (var k = 0; k < b.items.length; k++)
-        _itemBlock(k + 1, b.type, b.items[k], base),
+        _itemBlock(k + 1, b.type, b.items[k], base, b.lines),
     ];
   }
 
@@ -630,13 +668,22 @@ class PdfBuilder {
           ),
       ]);
 
-  pw.Widget _itemBlock(int n, QType type, _Item it, pw.TextStyle base) {
+  pw.Widget _itemBlock(
+      int n, QType type, _Item it, pw.TextStyle base, int lines) {
     final inner = _itemCore(n, type, it, base);
     final a = _attach(it);
-    if (a.isEmpty) return inner;
+    if (a.isEmpty && lines == 0) return inner;
     return pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [inner, ...a]);
+        children: [
+          inner,
+          ...a,
+          if (lines > 0)
+            pw.Padding(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 6),
+              child: _lines(lines),
+            ),
+        ]);
   }
 
   pw.Widget _itemCore(int n, QType type, _Item it, pw.TextStyle base) {
@@ -680,7 +727,6 @@ class PdfBuilder {
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
               _rich('$num${it.q.text}', base),
-              _lines(1),
             ],
           ),
         );
@@ -691,7 +737,6 @@ class PdfBuilder {
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
               _rich('$num${it.q.text}', base),
-              _lines(3),
             ],
           ),
         );

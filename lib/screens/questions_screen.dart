@@ -208,6 +208,17 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
             ),
           ]),
           const SizedBox(height: 8),
+          TextFormField(
+            key: ObjectKey(q),
+            initialValue: q.title,
+            onChanged: (v) => q.title = v,
+            decoration: InputDecoration(
+              labelText: 'عنوان السؤال (اختياري)',
+              hintText: d.isEn ? 'Grammar' : 'مثال: القواعد',
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 8),
           for (var bi = 0; bi < q.branches.length; bi++) ...[
             _branchRow(qi, bi),
             const SizedBox(height: 6),
@@ -233,6 +244,82 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   }
 
   Widget _branchRow(int qi, int bi) {
+    final q = d.questions[qi];
+    final b = q.branches[bi];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _branchTop(qi, bi),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                key: ObjectKey(b),
+                initialValue: b.instruction,
+                onChanged: (v) => b.instruction = v,
+                maxLines: null,
+                decoration: InputDecoration(
+                  labelText: 'صيغة السؤال (اختياري)',
+                  hintText: d.isEn
+                      ? 'Do as required: [5 Only]'
+                      : 'اتركها فارغة لتُكتب الصيغة التلقائية',
+                  isDense: true,
+                ),
+              ),
+              if (b.type == QType.fillBlank) ...[
+                const SizedBox(height: 8),
+                TextFormField(
+                  key: ValueKey('w${b.hashCode}'),
+                  initialValue: b.words,
+                  onChanged: (v) => b.words = v,
+                  maxLines: null,
+                  decoration: InputDecoration(
+                    labelText: 'كلمات الإسقاط (افصل بينها بفاصلة)',
+                    hintText: d.isEn ? 'clerk, profit, spilled' : 'كلمة، كلمة، كلمة',
+                    isDense: true,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 4),
+              Row(children: [
+                const Expanded(
+                  child: Text('أسطر الإجابة تحت كل فقرة',
+                      style: TextStyle(fontSize: 13, color: kMuted)),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'إنقاص',
+                  onPressed: b.lineCount <= 0
+                      ? null
+                      : () => setState(() => b.lines = b.lineCount - 1),
+                  icon: const Icon(Icons.remove_circle_outline, color: kMuted),
+                ),
+                SizedBox(
+                  width: 24,
+                  child: Text('${b.lineCount}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w800)),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'زيادة',
+                  onPressed: b.lineCount >= 8
+                      ? null
+                      : () => setState(() => b.lines = b.lineCount + 1),
+                  icon: const Icon(Icons.add_circle_outline, color: kTeal),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _branchTop(int qi, int bi) {
     final q = d.questions[qi];
     final b = q.branches[bi];
     return Container(

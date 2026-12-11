@@ -46,6 +46,20 @@ class PdfBuilder {
   pw.MemoryImage? _logo;
 
   bool get en => draft.isEn;
+
+  static final _arabicChars = RegExp(r'[\u0600-\u06FF\u0750-\u077F]');
+
+  /// نص بحسب لغته: ما فيه حروف عربية يُرسم من اليمين، وغيره من اليسار.
+  /// (في الورقة الإنكليزية يظهر العربي معكوساً إن لم نحدد اتجاهه.)
+  pw.Widget _t(String s, {pw.TextStyle? style, pw.TextAlign? textAlign}) {
+    final ar = _arabicChars.hasMatch(s);
+    return pw.Text(
+      s,
+      style: style,
+      textAlign: textAlign,
+      textDirection: ar ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+    );
+  }
   pw.TextAlign get _al => en ? pw.TextAlign.left : pw.TextAlign.right;
   pw.TextAlign get _alEnd => en ? pw.TextAlign.right : pw.TextAlign.left;
   pw.TextDirection get _dir => en ? pw.TextDirection.ltr : pw.TextDirection.rtl;
@@ -202,9 +216,9 @@ class PdfBuilder {
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('${draft.subject} · $_grade',
+                  _t('${draft.subject} · $_grade',
                       style: pw.TextStyle(fontSize: 10, font: _bold)),
-                  pw.Text(
+                  _t(
                       _title +
                           (modelLabel.isEmpty ? '' : ' · $modelLabel'),
                       style: const pw.TextStyle(fontSize: 10)),
@@ -214,7 +228,7 @@ class PdfBuilder {
       footer: (ctx) => pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.center,
         children: [
-          pw.Text(
+          _t(
               en
                   ? 'Page ${ctx.pageNumber} of ${ctx.pagesCount}'
                   : 'صفحة ${_n(ctx.pageNumber)} من ${_n(ctx.pagesCount)}',
@@ -229,7 +243,7 @@ class PdfBuilder {
             pw.Align(alignment: pw.Alignment.centerLeft, child: _modelBox(modelLabel)),
           if (h.title)
             pw.Center(
-              child: pw.Text(_title,
+              child: _t(_title,
                   style: pw.TextStyle(fontSize: titleSize, font: _bold)),
             ),
         ],
@@ -237,7 +251,7 @@ class PdfBuilder {
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 3),
             child: pw.Center(
-              child: pw.Text(h.note.trim(),
+              child: _t(h.note.trim(),
                   textAlign: pw.TextAlign.center,
                   style: pw.TextStyle(fontSize: fontPt - 2)),
             ),
@@ -247,7 +261,7 @@ class PdfBuilder {
             questions.length, (i) => _questionBlock(i, questions[i], base)),
         pw.SizedBox(height: 10),
         pw.Center(
-          child: pw.Text(
+          child: _t(
               en
                   ? 'End of questions · Good luck'
                   : 'انتهت الأسئلة · مع تمنياتنا لكم بالنجاح والتوفيق',
@@ -270,9 +284,9 @@ class PdfBuilder {
     final st = pw.TextStyle(fontSize: fontPt - 1, font: _bold);
     pw.Widget col(String label, String name) => pw.Column(
           children: [
-            pw.Text(label, style: st),
+            _t(label, style: st),
             pw.SizedBox(height: 2),
-            pw.Text(name, style: pw.TextStyle(fontSize: fontPt - 1)),
+            _t(name, style: pw.TextStyle(fontSize: fontPt - 1)),
           ],
         );
     return pw.Row(
@@ -287,7 +301,7 @@ class PdfBuilder {
   /// نص عادي، أو نص فيه كسور وجذور وأسس يُرسم بعناصر مرتبة.
   pw.Widget _rich(String s, pw.TextStyle st) {
     if (!hasMath(s)) {
-      return pw.Text(s, style: st, textAlign: _al);
+      return _t(s, style: st, textAlign: _al);
     }
     return pw.Wrap(
       spacing: 3,
@@ -305,7 +319,7 @@ class PdfBuilder {
       if (n is MText) {
         for (final w in n.text.split(' ')) {
           if (w.isEmpty) continue;
-          out.add(pw.Text(w, style: st));
+          out.add(_t(w, style: st));
         }
       } else if (n is MFrac) {
         final ns = small(0.9);
@@ -330,8 +344,8 @@ class PdfBuilder {
         ));
       } else if (n is MRoot) {
         out.add(pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
-          if (n.index == 3) pw.Text('3', style: small(0.6)),
-          pw.Text('√', style: small(1.15)),
+          if (n.index == 3) _t('3', style: small(0.6)),
+          _t('√', style: small(1.15)),
           pw.Container(
             padding: const pw.EdgeInsets.only(top: 1),
             decoration: const pw.BoxDecoration(
@@ -361,7 +375,7 @@ class PdfBuilder {
           border: pw.Border.all(width: 1),
           borderRadius: pw.BorderRadius.circular(4),
         ),
-        child: pw.Text(label, style: pw.TextStyle(fontSize: 10.5, font: _bold)),
+        child: _t(label, style: pw.TextStyle(fontSize: 10.5, font: _bold)),
       );
 
   /// ترويسة مضغوطة (أقل من نحو 15% من الصفحة) من ثلاثة أعمدة فوق خط واحد:
@@ -374,7 +388,7 @@ class PdfBuilder {
     final size = const [9.0, 10.5, 12.0][h.scale.clamp(0, 2).toInt()];
     final st = pw.TextStyle(fontSize: size, font: _bold);
     pw.Widget line(String s, pw.TextAlign a) =>
-        pw.Text(s, style: st, textAlign: a);
+        _t(s, style: st, textAlign: a);
 
     final right = <String>[
       if (h.ministry && draft.ministry.trim().isNotEmpty) _known(draft.ministry),
@@ -484,12 +498,12 @@ class PdfBuilder {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Expanded(
-            child: pw.Text(title,
+            child: _t(title,
                 textAlign: _al,
                 style: pw.TextStyle(
                     fontSize: sub ? fontPt : fontPt + 0.5, font: _bold)),
           ),
-          pw.Text(_marks(marks),
+          _t(_marks(marks),
               style: pw.TextStyle(fontSize: fontPt - 1.5)),
         ],
       ),
@@ -523,7 +537,7 @@ class PdfBuilder {
 
   List<pw.Widget> _branchItems(_Br b, pw.TextStyle base) {
     if (b.items.isEmpty) {
-      return [pw.Text(en ? '(No questions in this part)' : '(لم تُكتب أسئلة لهذا الفرع)',
+      return [_t(en ? '(No questions in this part)' : '(لم تُكتب أسئلة لهذا الفرع)',
           style: base)];
     }
     return [
@@ -569,7 +583,7 @@ class PdfBuilder {
                       padding: const pw.EdgeInsets.symmetric(
                           horizontal: 4, vertical: 2),
                       alignment: pw.Alignment.center,
-                      child: pw.Text(c,
+                      child: _t(c,
                           textAlign: pw.TextAlign.center,
                           style: pw.TextStyle(
                               fontSize: fontPt - 1,
@@ -656,13 +670,13 @@ class PdfBuilder {
     final base = pw.TextStyle(fontSize: fontPt - 0.5, lineSpacing: 2);
     final children = <pw.Widget>[
       pw.Center(
-        child: pw.Text(
+        child: _t(
           '${en ? 'Model answers' : 'الإجابات النموذجية'} · $_title${modelLabel.isEmpty ? '' : ' · $modelLabel'}',
           style: pw.TextStyle(fontSize: fontPt + 3, font: _bold),
         ),
       ),
       pw.Center(
-        child: pw.Text('${draft.subject} · $_grade · ${en ? 'Teacher only' : 'للمدرس فقط'}',
+        child: _t('${draft.subject} · $_grade · ${en ? 'Teacher only' : 'للمدرس فقط'}',
             style: pw.TextStyle(fontSize: fontPt - 1)),
       ),
       pw.SizedBox(height: 8),
@@ -673,7 +687,7 @@ class PdfBuilder {
         margin: const pw.EdgeInsets.only(top: 8, bottom: 3),
         padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         color: PdfColor.fromHex('#EEF2F1'),
-        child: pw.Text('${en ? 'Q' : 'س'}${_n(i + 1)} (${_marks(q.marks)})',
+        child: _t('${en ? 'Q' : 'س'}${_n(i + 1)} (${_marks(q.marks)})',
             style: pw.TextStyle(fontSize: fontPt, font: _bold)),
       ));
       for (var bi = 0; bi < q.branches.length; bi++) {
@@ -681,21 +695,21 @@ class PdfBuilder {
         if (q.branches.length > 1) {
           children.add(pw.Padding(
             padding: const pw.EdgeInsets.fromLTRB(6, 3, 6, 1),
-            child: pw.Text(
+            child: _t(
                 '${_letter(bi)}) ${_typeLabel(b.type)} (${_marks(b.marks)})',
                 style: pw.TextStyle(fontSize: fontPt - 0.5, font: _bold)),
           ));
         } else {
           children.add(pw.Padding(
             padding: const pw.EdgeInsets.fromLTRB(6, 1, 6, 1),
-            child: pw.Text(_typeLabel(b.type),
+            child: _t(_typeLabel(b.type),
                 style: pw.TextStyle(fontSize: fontPt - 1.5)),
           ));
         }
         for (var k = 0; k < b.items.length; k++) {
           children.add(pw.Padding(
             padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            child: pw.Text('${_n(k + 1)}- ${_answerText(b.type, b.items[k])}',
+            child: _t('${_n(k + 1)}- ${_answerText(b.type, b.items[k])}',
                 style: base),
           ));
         }

@@ -1,7 +1,7 @@
 import 'util.dart';
 
 /// نوع السؤال.
-enum QType { mcq, trueFalse, fillBlank, explain, problem }
+enum QType { mcq, trueFalse, fillBlank, explain, problem, free }
 
 const List<QType> kDefaultTypes = [
   QType.mcq,
@@ -24,6 +24,8 @@ extension QTypeX on QType {
         return 'علّل / اشرح';
       case QType.problem:
         return 'مسألة';
+      case QType.free:
+        return 'سؤال حر (تصميم حر)';
     }
   }
 
@@ -39,6 +41,8 @@ extension QTypeX on QType {
         return 'Explain';
       case QType.problem:
         return 'Problem';
+      case QType.free:
+        return 'Free form';
     }
   }
 
@@ -54,6 +58,8 @@ extension QTypeX on QType {
         return 'Explain the following:';
       case QType.problem:
         return count > 1 ? 'Solve the following problems:' : 'Solve the following problem:';
+      case QType.free:
+        return '';
     }
   }
 
@@ -70,6 +76,8 @@ extension QTypeX on QType {
         return 'علّل ما يأتي:';
       case QType.problem:
         return count > 1 ? 'حلّ المسائل الآتية:' : 'حلّ المسألة الآتية:';
+      case QType.free:
+        return '';
     }
   }
 }

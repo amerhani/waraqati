@@ -749,6 +749,11 @@ class PdfBuilder {
             ],
           ),
         );
+      case QType.free:
+        return pw.Padding(
+          padding: pad,
+          child: _rich('$num${it.q.text}', base),
+        );
       case QType.problem:
         return pw.Padding(
           padding: pad,

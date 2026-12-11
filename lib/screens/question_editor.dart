@@ -440,8 +440,10 @@ class _EditorState extends State<_Editor> {
                   label: 'نص السؤال',
                   controller: _text,
                   onChanged: (_) => setState(() {}),
-                  maxLines: 4,
-                  hint: _type == QType.fillBlank
+                  maxLines: _type == QType.free ? 10 : 4,
+                  hint: _type == QType.free
+                      ? 'اكتب السؤال بالتصميم الذي تريده، وأضف صورة أو جدولاً من المرفقات'
+                      : _type == QType.fillBlank
                       ? 'استعمل ................ مكان الفراغ'
                       : null,
                 )),

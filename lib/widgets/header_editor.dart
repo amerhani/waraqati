@@ -29,6 +29,7 @@ class _HeaderEditorState extends State<HeaderEditor> {
   late final TextEditingController _school;
   late final TextEditingController _title;
   late final TextEditingController _note;
+  late final TextEditingController _year;
   late final TextEditingController _teacher;
   late final TextEditingController _principal;
 
@@ -43,6 +44,7 @@ class _HeaderEditorState extends State<HeaderEditor> {
     _school = TextEditingController(text: d.school);
     _title = TextEditingController(text: d.customTitle);
     _note = TextEditingController(text: d.header.note);
+    _year = TextEditingController(text: d.year);
     _teacher = TextEditingController(text: d.teacherName);
     _principal = TextEditingController(text: d.principalName);
   }
@@ -54,6 +56,7 @@ class _HeaderEditorState extends State<HeaderEditor> {
     _school.dispose();
     _title.dispose();
     _note.dispose();
+    _year.dispose();
     _teacher.dispose();
     _principal.dispose();
     super.dispose();
@@ -275,6 +278,17 @@ class _HeaderEditorState extends State<HeaderEditor> {
                   hint: d.titleText,
                   onText: (v) {
                     d.customTitle = v;
+                    widget.onChanged();
+                  },
+                ),
+                _textLine(
+                  label: 'السنة الدراسية',
+                  controller: _year,
+                  shown: h.year,
+                  onShown: (v) => _set(() => h.year = v),
+                  hint: 'مثال: 2026-2027',
+                  onText: (v) {
+                    d.year = v;
                     widget.onChanged();
                   },
                 ),

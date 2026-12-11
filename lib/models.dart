@@ -260,6 +260,7 @@ class HeaderOptions {
 
   /// أسماء أسفل الورقة (مدرس المادة ومدير المدرسة).
   bool teacher = true;
+  bool year = true;
   bool principal = true;
 
   /// نص الملاحظة التي تظهر أسفل الترويسة (يكتبها المدرس).
@@ -284,6 +285,7 @@ class HeaderOptions {
         'instruction': instruction,
         'note': note,
         'teacher': teacher,
+        'year': year,
         'principal': principal,
       };
 
@@ -306,6 +308,7 @@ class HeaderOptions {
     h.section = (j['section'] as bool?) ?? legacyStudent ?? true;
     h.date = (j['date'] as bool?) ?? legacyStudent ?? true;
     h.instruction = (j['instruction'] as bool?) ?? true;
+    h.year = (j['year'] as bool?) ?? true;
     h.teacher = (j['teacher'] as bool?) ?? true;
     h.principal = (j['principal'] as bool?) ?? true;
     h.note = (j['note'] as String?) ?? HeaderOptions.defaultNote;
@@ -333,13 +336,22 @@ class ExamDraft {
     this.withAnswers = true,
     this.lang = 'ar',
     this.model = 'A',
+    String? year,
     this.teacherName = '',
     this.principalName = '',
     DateTime? createdAt,
-  })  : questions = questions ?? _defaultQuestions(),
+  })  : year = year ?? defaultYear(),
+        questions = questions ?? _defaultQuestions(),
         header = header ?? HeaderOptions(),
         createdAt = createdAt ?? DateTime.now() {
     if (questions == null) autoDistribute();
+  }
+
+  /// السنة الدراسية الحالية: من أيلول، مثل 2026-2027.
+  static String defaultYear() {
+    final n = DateTime.now();
+    final s = n.month >= 9 ? n.year : n.year - 1;
+    return '$s-${s + 1}';
   }
 
   static String _fullDirectorate(String v) {
@@ -374,6 +386,9 @@ class ExamDraft {
 
   /// النموذج المطبوع عند اختيار نموذج واحد: A أو B.
   String model;
+
+  /// السنة الدراسية (مثل 2026-2027).
+  String year;
   String teacherName;
   String principalName;
 
@@ -506,6 +521,7 @@ class ExamDraft {
         'withAnswers': withAnswers,
         'lang': lang,
         'model': model,
+        'year': year,
         'teacherName': teacherName,
         'principalName': principalName,
         'createdAt': createdAt.toIso8601String(),
@@ -564,6 +580,7 @@ class ExamDraft {
       withAnswers: (j['withAnswers'] as bool?) ?? true,
       lang: (j['lang'] as String?) ?? 'ar',
       model: (j['model'] as String?) == 'B' ? 'B' : 'A',
+      year: j['year'] as String?,
       teacherName: (j['teacherName'] as String?) ?? '',
       principalName: (j['principalName'] as String?) ?? '',
       createdAt: DateTime.tryParse((j['createdAt'] as String?) ?? ''),

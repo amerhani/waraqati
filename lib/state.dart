@@ -32,6 +32,7 @@ class AppState extends ChangeNotifier {
   int appScale = 0;
 
   String teacher = '';
+  String principal = '';
   String ministry = 'وزارة التربية';
   String directorate = 'مديرية تربية البصرة';
   String school = '';
@@ -63,6 +64,7 @@ class AppState extends ChangeNotifier {
     paperScale = (_p.getInt('paperScale') ?? 1).clamp(0, 3).toInt();
     appScale = (_p.getInt('appScale') ?? 0).clamp(0, 2).toInt();
     teacher = _p.getString('teacher') ?? '';
+    principal = _p.getString('principal') ?? '';
     ministry = _p.getString('ministry') ?? ministry;
     directorate = _p.getString('directorate') ?? directorate;
     school = _p.getString('school') ?? '';
@@ -90,6 +92,8 @@ class AppState extends ChangeNotifier {
         school: school,
         subject: subject,
         grade: grade,
+        teacherName: teacher,
+        principalName: principal,
         header: headerDefaults == null
             ? null
             : HeaderOptions.fromJson(headerDefaults!),
@@ -101,8 +105,12 @@ class AppState extends ChangeNotifier {
     ministry = d.ministry;
     directorate = d.directorate;
     school = d.school;
-    subject = d.subject;
-    grade = d.grade;
+    if (!d.isEn) subject = d.subject;
+    if (!d.isEn) grade = d.grade;
+    if (d.teacherName.trim().isNotEmpty) teacher = d.teacherName.trim();
+    principal = d.principalName.trim();
+    await _p.setString('teacher', teacher);
+    await _p.setString('principal', principal);
     headerDefaults = d.header.toJson();
     await _p.setString('ministry', ministry);
     await _p.setString('directorate', directorate);

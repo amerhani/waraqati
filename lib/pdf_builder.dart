@@ -44,6 +44,59 @@ class PdfBuilder {
   final String? logoB64;
   pw.MemoryImage? _logo;
 
+  bool get en => draft.isEn;
+  pw.TextAlign get _al => en ? pw.TextAlign.left : pw.TextAlign.right;
+  pw.TextAlign get _alEnd => en ? pw.TextAlign.right : pw.TextAlign.left;
+  pw.TextDirection get _dir => en ? pw.TextDirection.ltr : pw.TextDirection.rtl;
+
+  String _marks(int m) {
+    if (!en) return marksLabel(m);
+    return m == 1 ? '1 mark' : '$m marks';
+  }
+
+  String _letter(int i) =>
+      en ? 'abcdef'[i % 6] : branchLetter(i);
+
+  String _typeLabel(QType t) => en ? t.labelEn : t.label;
+
+  String get _title {
+    if (draft.customTitle.trim().isNotEmpty) return draft.customTitle.trim();
+    if (!en) return draft.titleText;
+    switch (draft.kind) {
+      case 'يومي':
+        return 'Daily Quiz';
+      case 'نصف السنة':
+        return 'Mid-Year Exam';
+      case 'نهائي':
+        return 'Final Exam';
+      default:
+        return 'Monthly Exam';
+    }
+  }
+
+  static const _gradesEn = {
+    'الأول متوسط': 'First Intermediate',
+    'الثاني متوسط': 'Second Intermediate',
+    'الثالث متوسط': 'Third Intermediate',
+    'الرابع إعدادي': 'Fourth Preparatory',
+    'الخامس إعدادي': 'Fifth Preparatory',
+    'السادس إعدادي': 'Sixth Preparatory',
+  };
+
+  String get _grade => en ? (_gradesEn[draft.grade] ?? draft.grade) : draft.grade;
+
+  String _known(String v) {
+    if (!en) return v;
+    switch (v.trim()) {
+      case 'وزارة التربية':
+        return 'Ministry of Education';
+      case 'مديرية تربية البصرة':
+        return 'Basra Education Directorate';
+      default:
+        return v.trim();
+    }
+  }
+
   late final pw.Font _regular;
   late final pw.Font _bold;
 
@@ -93,19 +146,19 @@ class PdfBuilder {
   Future<Uint8List> build() async {
     await _loadFonts();
     final doc = pw.Document(
-      title: draft.titleText,
+      title: _title,
       author: draft.school,
       theme: pw.ThemeData.withFont(base: _regular, bold: _bold),
     );
-    doc.addPage(_examPage(_questions(false), draft.twoModels ? 'نموذج A' : ''));
+    doc.addPage(_examPage(_questions(false), draft.twoModels ? 'A' : ''));
     if (draft.twoModels) {
-      doc.addPage(_examPage(_questions(true), 'نموذج B'));
+      doc.addPage(_examPage(_questions(true), 'B'));
     }
     if (draft.withAnswers) {
       doc.addPage(_answersPage(_questions(false),
-          modelLabel: draft.twoModels ? 'نموذج A' : ''));
+          modelLabel: draft.twoModels ? 'A' : ''));
       if (draft.twoModels) {
-        doc.addPage(_answersPage(_questions(true), modelLabel: 'نموذج B'));
+        doc.addPage(_answersPage(_questions(true), modelLabel: 'B'));
       }
     }
     return doc.save();
@@ -120,7 +173,7 @@ class PdfBuilder {
     final head = _headerBlock(modelLabel);
     return pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
-      textDirection: pw.TextDirection.rtl,
+      textDirection: _dir,
       margin: const pw.EdgeInsets.fromLTRB(36, 24, 36, 28),
       maxPages: 40,
       header: (ctx) => ctx.pageNumber == 1
@@ -133,10 +186,10 @@ class PdfBuilder {
               child: pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                 children: [
-                  pw.Text('${draft.subject} · ${draft.grade}',
+                  pw.Text('${draft.subject} · $_grade',
                       style: pw.TextStyle(fontSize: 10, font: _bold)),
                   pw.Text(
-                      draft.titleText +
+                      _title +
                           (modelLabel.isEmpty ? '' : ' · $modelLabel'),
                       style: const pw.TextStyle(fontSize: 10)),
                 ],
@@ -145,7 +198,10 @@ class PdfBuilder {
       footer: (ctx) => pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.center,
         children: [
-          pw.Text('صفحة ${_ar(ctx.pageNumber)} من ${_ar(ctx.pagesCount)}',
+          pw.Text(
+              en
+                  ? 'Page ${ctx.pageNumber} of ${ctx.pagesCount}'
+                  : 'صفحة ${_n(ctx.pageNumber)} من ${_n(ctx.pagesCount)}',
               style: const pw.TextStyle(fontSize: 9)),
         ],
       ),
@@ -157,7 +213,7 @@ class PdfBuilder {
             pw.Align(alignment: pw.Alignment.centerLeft, child: _modelBox(modelLabel)),
           if (h.title)
             pw.Center(
-              child: pw.Text(draft.titleText,
+              child: pw.Text(_title,
                   style: pw.TextStyle(fontSize: titleSize, font: _bold)),
             ),
         ],
@@ -175,9 +231,39 @@ class PdfBuilder {
             questions.length, (i) => _questionBlock(i, questions[i], base)),
         pw.SizedBox(height: 10),
         pw.Center(
-          child: pw.Text('انتهت الأسئلة · مع تمنياتنا لكم بالتوفيق',
+          child: pw.Text(
+              en
+                  ? 'End of questions · Good luck'
+                  : 'انتهت الأسئلة · مع تمنياتنا لكم بالنجاح والتوفيق',
               style: pw.TextStyle(fontSize: fontPt - 1, font: _bold)),
         ),
+        if (_signatures() != null) ...[
+          pw.SizedBox(height: 14),
+          _signatures()!,
+        ],
+      ],
+    );
+  }
+
+  /// أسماء مدرس المادة ومدير المدرسة أسفل الورقة (إن كُتبت وفُعّلت).
+  pw.Widget? _signatures() {
+    final h = draft.header;
+    final t = h.teacher ? draft.teacherName.trim() : '';
+    final pr = h.principal ? draft.principalName.trim() : '';
+    if (t.isEmpty && pr.isEmpty) return null;
+    final st = pw.TextStyle(fontSize: fontPt - 1, font: _bold);
+    pw.Widget col(String label, String name) => pw.Column(
+          children: [
+            pw.Text(label, style: st),
+            pw.SizedBox(height: 2),
+            pw.Text(name, style: pw.TextStyle(fontSize: fontPt - 1)),
+          ],
+        );
+    return pw.Row(
+      mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+      children: [
+        if (t.isNotEmpty) col(en ? 'Subject teacher' : 'مدرس المادة', t),
+        if (pr.isNotEmpty) col(en ? 'School principal' : 'مدير المدرسة', pr),
       ],
     );
   }
@@ -204,18 +290,21 @@ class PdfBuilder {
         pw.Text(s, style: st, textAlign: a);
 
     final right = <String>[
-      if (h.ministry && draft.ministry.trim().isNotEmpty) draft.ministry.trim(),
+      if (h.ministry && draft.ministry.trim().isNotEmpty) _known(draft.ministry),
       if (h.directorate && draft.directorate.trim().isNotEmpty)
-        draft.directorate.trim(),
+        _known(draft.directorate),
       if (h.school && draft.school.trim().isNotEmpty) draft.school.trim(),
     ];
     final left = <String>[
-      if (h.subject) 'المادة: ${draft.subject}',
-      if (h.grade) 'الصف: ${draft.grade}',
-      if (h.time) 'الزمن: ${_ar(draft.minutes)} دقيقة',
-      if (h.marks) 'الدرجة: ${_ar(draft.totalMarks)}',
+      if (h.subject) '${en ? 'Subject' : 'المادة'}: ${draft.subject}',
+      if (h.grade) '${en ? 'Grade' : 'الصف'}: $_grade',
+      if (h.time)
+        en
+            ? 'Time: ${draft.minutes} minutes'
+            : 'الزمن: ${_n(draft.minutes)} دقيقة',
+      if (h.marks) '${en ? 'Marks' : 'الدرجة'}: ${_n(draft.totalMarks)}',
     ];
-    final title = h.title ? draft.titleText.trim() : '';
+    final title = h.title ? _title : '';
     final center = <pw.Widget>[
       if (_logo != null)
         pw.SizedBox(
@@ -246,7 +335,7 @@ class PdfBuilder {
                 for (final s in right)
                   pw.Padding(
                       padding: const pw.EdgeInsets.only(bottom: 1.5),
-                      child: line(s, pw.TextAlign.right)),
+                      child: line(s, _al)),
               ],
             ),
           ),
@@ -265,7 +354,7 @@ class PdfBuilder {
                 for (final s in left)
                   pw.Padding(
                       padding: const pw.EdgeInsets.only(bottom: 1.5),
-                      child: line(s, pw.TextAlign.left)),
+                      child: line(s, _alEnd)),
               ],
             ),
           ),
@@ -273,15 +362,16 @@ class PdfBuilder {
       ));
     }
     final student = <String>[
-      if (h.studentName) 'اسم الطالب: ............................................',
-      if (h.section) 'الشعبة: ........',
-      if (h.date) 'التاريخ: ....../....../......',
+      if (h.studentName)
+        '${en ? 'Student name' : 'اسم الطالب'}: ............................................',
+      if (h.section) '${en ? 'Section' : 'الشعبة'}: ........',
+      if (h.date) '${en ? 'Date' : 'التاريخ'}: ....../....../......',
     ];
     if (student.isNotEmpty) {
       if (rows.isNotEmpty) rows.add(pw.SizedBox(height: 3));
       rows.add(pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [for (final s in student) line(s, pw.TextAlign.right)],
+        children: [for (final s in student) line(s, _al)],
       ));
     }
     if (rows.isEmpty) return null;
@@ -308,11 +398,11 @@ class PdfBuilder {
         children: [
           pw.Expanded(
             child: pw.Text(title,
-                textAlign: pw.TextAlign.right,
+                textAlign: _al,
                 style: pw.TextStyle(
                     fontSize: sub ? fontPt : fontPt + 0.5, font: _bold)),
           ),
-          pw.Text(marksLabel(marks),
+          pw.Text(_marks(marks),
               style: pw.TextStyle(fontSize: fontPt - 1.5)),
         ],
       ),
@@ -324,14 +414,15 @@ class PdfBuilder {
     if (q.branches.length == 1) {
       final b = q.branches.first;
       children.add(_bar(
-          'س${_ar(index + 1)}: ${b.type.instruction(b.items.length)}', b.marks));
+          '${en ? 'Q' : 'س'}${_n(index + 1)}: ${en ? b.type.instructionEn(b.items.length) : b.type.instruction(b.items.length)}',
+          b.marks));
       children.addAll(_branchItems(b, base));
     } else {
-      children.add(_bar('س${_ar(index + 1)}:', q.marks));
+      children.add(_bar('${en ? 'Q' : 'س'}${_n(index + 1)}:', q.marks));
       for (var bi = 0; bi < q.branches.length; bi++) {
         final b = q.branches[bi];
         children.add(_bar(
-            '${branchLetter(bi)}) ${b.type.instruction(b.items.length)}',
+            '${_letter(bi)}) ${en ? b.type.instructionEn(b.items.length) : b.type.instruction(b.items.length)}',
             b.marks,
             sub: true));
         children.addAll(_branchItems(b, base));
@@ -345,7 +436,8 @@ class PdfBuilder {
 
   List<pw.Widget> _branchItems(_Br b, pw.TextStyle base) {
     if (b.items.isEmpty) {
-      return [pw.Text('(لم تُكتب أسئلة لهذا الفرع)', style: base)];
+      return [pw.Text(en ? '(No questions in this part)' : '(لم تُكتب أسئلة لهذا الفرع)',
+          style: base)];
     }
     return [
       for (var k = 0; k < b.items.length; k++)
@@ -354,14 +446,14 @@ class PdfBuilder {
   }
 
   pw.Widget _itemBlock(int n, QType type, _Item it, pw.TextStyle base) {
-    final num = '${_ar(n)}- ';
+    final num = '${_n(n)}- ';
     const pad = pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2);
     switch (type) {
       case QType.mcq:
         final opts = <pw.Widget>[];
         for (var i = 0; i < it.options.length; i++) {
           opts.add(pw.Text(
-              '${_optionLetters[i % _optionLetters.length]}- ${it.options[i]}',
+              '${_optLetter(i)}- ${it.options[i]}',
               style: base));
         }
         return pw.Padding(
@@ -370,9 +462,11 @@ class PdfBuilder {
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
               pw.Text('$num${it.q.text}',
-                  style: base, textAlign: pw.TextAlign.right),
+                  style: base, textAlign: _al),
               pw.Padding(
-                padding: const pw.EdgeInsets.only(right: 14, top: 1),
+                padding: en
+                    ? const pw.EdgeInsets.only(left: 14, top: 1)
+                    : const pw.EdgeInsets.only(right: 14, top: 1),
                 child: pw.Wrap(spacing: 22, runSpacing: 1, children: opts),
               ),
             ],
@@ -382,13 +476,13 @@ class PdfBuilder {
         return pw.Padding(
           padding: pad,
           child: pw.Text('$num${it.q.text}   ( ................ )',
-              style: base, textAlign: pw.TextAlign.right),
+              style: base, textAlign: _al),
         );
       case QType.fillBlank:
         return pw.Padding(
           padding: pad,
           child: pw.Text('$num${it.q.text}',
-              style: base, textAlign: pw.TextAlign.right),
+              style: base, textAlign: _al),
         );
       case QType.explain:
         return pw.Padding(
@@ -397,7 +491,7 @@ class PdfBuilder {
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
               pw.Text('$num${it.q.text}',
-                  style: base, textAlign: pw.TextAlign.right),
+                  style: base, textAlign: _al),
               pw.SizedBox(height: fontPt * 2.2),
             ],
           ),
@@ -409,7 +503,7 @@ class PdfBuilder {
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
               pw.Text('$num${it.q.text}',
-                  style: base, textAlign: pw.TextAlign.right),
+                  style: base, textAlign: _al),
               pw.SizedBox(height: fontPt * 4.5),
             ],
           ),
@@ -422,12 +516,12 @@ class PdfBuilder {
     final children = <pw.Widget>[
       pw.Center(
         child: pw.Text(
-          'الإجابات النموذجية · ${draft.titleText}${modelLabel.isEmpty ? '' : ' · $modelLabel'}',
+          '${en ? 'Model answers' : 'الإجابات النموذجية'} · $_title${modelLabel.isEmpty ? '' : ' · $modelLabel'}',
           style: pw.TextStyle(fontSize: fontPt + 3, font: _bold),
         ),
       ),
       pw.Center(
-        child: pw.Text('${draft.subject} · ${draft.grade} · للمدرس فقط',
+        child: pw.Text('${draft.subject} · $_grade · ${en ? 'Teacher only' : 'للمدرس فقط'}',
             style: pw.TextStyle(fontSize: fontPt - 1)),
       ),
       pw.SizedBox(height: 8),
@@ -438,7 +532,7 @@ class PdfBuilder {
         margin: const pw.EdgeInsets.only(top: 8, bottom: 3),
         padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         color: PdfColor.fromHex('#EEF2F1'),
-        child: pw.Text('س${_ar(i + 1)} (${marksLabel(q.marks)})',
+        child: pw.Text('${en ? 'Q' : 'س'}${_n(i + 1)} (${_marks(q.marks)})',
             style: pw.TextStyle(fontSize: fontPt, font: _bold)),
       ));
       for (var bi = 0; bi < q.branches.length; bi++) {
@@ -447,20 +541,20 @@ class PdfBuilder {
           children.add(pw.Padding(
             padding: const pw.EdgeInsets.fromLTRB(6, 3, 6, 1),
             child: pw.Text(
-                '${branchLetter(bi)}) ${b.type.label} (${marksLabel(b.marks)})',
+                '${_letter(bi)}) ${_typeLabel(b.type)} (${_marks(b.marks)})',
                 style: pw.TextStyle(fontSize: fontPt - 0.5, font: _bold)),
           ));
         } else {
           children.add(pw.Padding(
             padding: const pw.EdgeInsets.fromLTRB(6, 1, 6, 1),
-            child: pw.Text(b.type.label,
+            child: pw.Text(_typeLabel(b.type),
                 style: pw.TextStyle(fontSize: fontPt - 1.5)),
           ));
         }
         for (var k = 0; k < b.items.length; k++) {
           children.add(pw.Padding(
             padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            child: pw.Text('${_ar(k + 1)}- ${_answerText(b.type, b.items[k])}',
+            child: pw.Text('${_n(k + 1)}- ${_answerText(b.type, b.items[k])}',
                 style: base),
           ));
         }
@@ -468,25 +562,27 @@ class PdfBuilder {
     }
     return pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
-      textDirection: pw.TextDirection.rtl,
+      textDirection: _dir,
       margin: const pw.EdgeInsets.fromLTRB(36, 30, 36, 30),
       maxPages: 20,
       build: (ctx) => children,
     );
   }
 
+  String _optLetter(int i) => en ? 'ABCDEF'[i % 6] : _optionLetters[i % _optionLetters.length];
+
   String _answerText(QType type, _Item it) {
     switch (type) {
       case QType.mcq:
         if (it.options.isEmpty) return '—';
         final c = it.correct.clamp(0, it.options.length - 1).toInt();
-        return '${_optionLetters[c % _optionLetters.length]}- ${it.options[c]}';
+        return '${_optLetter(c)}- ${it.options[c]}';
       default:
         return it.q.answer.isEmpty ? '—' : it.q.answer;
     }
   }
 
-  static String _ar(int n) => n.toString().split('').map((c) {
+  String _n(int n) => draft.isEn ? '$n' : n.toString().split('').map((c) {
         final d = int.tryParse(c);
         return d == null ? c : _arabicDigits[d];
       }).join();

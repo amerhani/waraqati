@@ -17,6 +17,7 @@ Future<EditorResult?> showQuestionEditor(
   Question? existing,
   QType? type,
   String subject = '',
+  bool ltr = false,
 }) {
   return showModalBottomSheet<EditorResult>(
     context: context,
@@ -24,12 +25,15 @@ Future<EditorResult?> showQuestionEditor(
     useSafeArea: true,
     showDragHandle: true,
     builder: (_) =>
-        _Editor(existing: existing, type: type, subject: subject),
+        _Editor(existing: existing, type: type, subject: subject, ltr: ltr),
   );
 }
 
 class _Editor extends StatefulWidget {
-  const _Editor({this.existing, this.type, required this.subject});
+  const _Editor(
+      {this.existing, this.type, required this.subject, this.ltr = false});
+
+  final bool ltr;
 
   final Question? existing;
   final QType? type;
@@ -137,7 +141,9 @@ class _EditorState extends State<_Editor> {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
+    return Directionality(
+      textDirection: widget.ltr ? TextDirection.ltr : TextDirection.rtl,
+      child: Padding(
       padding: EdgeInsets.only(bottom: inset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -241,6 +247,7 @@ class _EditorState extends State<_Editor> {
             BigButton(label: 'حفظ السؤال', onPressed: _save),
           ]),
         ],
+      ),
       ),
     );
   }

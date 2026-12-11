@@ -120,6 +120,16 @@ void main() {
       expect(h.date, isFalse);
     });
 
+    test('لغة الورقة وأسماء التواقيع تُحفظ وتُسترجع', () {
+      final d = ExamDraft(id: 'e', lang: 'en', teacherName: 'Ali', principalName: 'Omar');
+      final back = ExamDraft.fromJson(
+          jsonDecode(jsonEncode(d.toJson())) as Map<String, dynamic>);
+      expect(back.isEn, isTrue);
+      expect(back.teacherName, 'Ali');
+      expect(back.principalName, 'Omar');
+      expect(ExamDraft.fromJson({'id': 'o'}).isEn, isFalse);
+    });
+
     test('قراءة ورقة بصيغة الإصدار الأول (بدون فروع)', () {
       final legacy = <String, dynamic>{
         'id': 'old',

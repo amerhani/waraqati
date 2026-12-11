@@ -27,6 +27,36 @@ extension QTypeX on QType {
     }
   }
 
+  String get labelEn {
+    switch (this) {
+      case QType.mcq:
+        return 'Multiple choice';
+      case QType.trueFalse:
+        return 'True or false';
+      case QType.fillBlank:
+        return 'Fill in the blanks';
+      case QType.explain:
+        return 'Explain';
+      case QType.problem:
+        return 'Problem';
+    }
+  }
+
+  String instructionEn(int count) {
+    switch (this) {
+      case QType.mcq:
+        return 'Choose the correct answer:';
+      case QType.trueFalse:
+        return 'Write (True) or (False):';
+      case QType.fillBlank:
+        return 'Fill in the blanks:';
+      case QType.explain:
+        return 'Explain the following:';
+      case QType.problem:
+        return count > 1 ? 'Solve the following problems:' : 'Solve the following problem:';
+    }
+  }
+
   /// نص التعليمات الذي يظهر في ترويسة السؤال داخل الورقة.
   String instruction(int count) {
     switch (this) {
@@ -212,6 +242,10 @@ class HeaderOptions {
   /// جملة "أجب عن جميع الأسئلة".
   bool instruction = true;
 
+  /// أسماء أسفل الورقة (مدرس المادة ومدير المدرسة).
+  bool teacher = true;
+  bool principal = true;
+
   /// نص الملاحظة التي تظهر أسفل الترويسة (يكتبها المدرس).
   String note = defaultNote;
   static const defaultNote = 'أجب عن جميع الأسئلة الآتية.';
@@ -233,6 +267,8 @@ class HeaderOptions {
         'date': date,
         'instruction': instruction,
         'note': note,
+        'teacher': teacher,
+        'principal': principal,
       };
 
   factory HeaderOptions.fromJson(Map<String, dynamic> j) {
@@ -254,6 +290,8 @@ class HeaderOptions {
     h.section = (j['section'] as bool?) ?? legacyStudent ?? true;
     h.date = (j['date'] as bool?) ?? legacyStudent ?? true;
     h.instruction = (j['instruction'] as bool?) ?? true;
+    h.teacher = (j['teacher'] as bool?) ?? true;
+    h.principal = (j['principal'] as bool?) ?? true;
     h.note = (j['note'] as String?) ?? HeaderOptions.defaultNote;
     return h;
   }
@@ -277,6 +315,9 @@ class ExamDraft {
     HeaderOptions? header,
     this.twoModels = true,
     this.withAnswers = true,
+    this.lang = 'ar',
+    this.teacherName = '',
+    this.principalName = '',
     DateTime? createdAt,
   })  : questions = questions ?? _defaultQuestions(),
         header = header ?? HeaderOptions(),
@@ -310,6 +351,13 @@ class ExamDraft {
   HeaderOptions header;
   bool twoModels;
   bool withAnswers;
+
+  /// لغة الورقة: ar (عربي، من اليمين) أو en (إنكليزي، من اليسار).
+  String lang;
+  String teacherName;
+  String principalName;
+
+  bool get isEn => lang == 'en';
 
   int get count => questions.length;
   int get pickedCount =>
@@ -436,6 +484,9 @@ class ExamDraft {
         'header': header.toJson(),
         'twoModels': twoModels,
         'withAnswers': withAnswers,
+        'lang': lang,
+        'teacherName': teacherName,
+        'principalName': principalName,
         'createdAt': createdAt.toIso8601String(),
       };
 
@@ -490,6 +541,9 @@ class ExamDraft {
           : null,
       twoModels: (j['twoModels'] as bool?) ?? true,
       withAnswers: (j['withAnswers'] as bool?) ?? true,
+      lang: (j['lang'] as String?) ?? 'ar',
+      teacherName: (j['teacherName'] as String?) ?? '',
+      principalName: (j['principalName'] as String?) ?? '',
       createdAt: DateTime.tryParse((j['createdAt'] as String?) ?? ''),
     );
   }

@@ -29,6 +29,8 @@ class _HeaderEditorState extends State<HeaderEditor> {
   late final TextEditingController _school;
   late final TextEditingController _title;
   late final TextEditingController _note;
+  late final TextEditingController _teacher;
+  late final TextEditingController _principal;
 
   ExamDraft get d => widget.draft;
   HeaderOptions get h => d.header;
@@ -41,6 +43,8 @@ class _HeaderEditorState extends State<HeaderEditor> {
     _school = TextEditingController(text: d.school);
     _title = TextEditingController(text: d.customTitle);
     _note = TextEditingController(text: d.header.note);
+    _teacher = TextEditingController(text: d.teacherName);
+    _principal = TextEditingController(text: d.principalName);
   }
 
   @override
@@ -50,6 +54,8 @@ class _HeaderEditorState extends State<HeaderEditor> {
     _school.dispose();
     _title.dispose();
     _note.dispose();
+    _teacher.dispose();
+    _principal.dispose();
     super.dispose();
   }
 
@@ -309,6 +315,41 @@ class _HeaderEditorState extends State<HeaderEditor> {
                 hint: 'مثال: أجب عن جميع الأسئلة، أو: أجب عن خمسة أسئلة فقط',
                 onText: (v) {
                   h.note = v;
+                  widget.onChanged();
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('أسفل الورقة',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const Text('يظهر الاسمان تحت عبارة التمنيات بالنجاح.',
+                  style: TextStyle(fontSize: 13, color: kMuted, height: 1.6)),
+              const SizedBox(height: 4),
+              _textLine(
+                label: 'اسم مدرس المادة',
+                controller: _teacher,
+                shown: h.teacher,
+                onShown: (v) => _set(() => h.teacher = v),
+                hint: 'اسم المدرس',
+                onText: (v) {
+                  d.teacherName = v;
+                  widget.onChanged();
+                },
+              ),
+              _textLine(
+                label: 'اسم مدير المدرسة',
+                controller: _principal,
+                shown: h.principal,
+                onShown: (v) => _set(() => h.principal = v),
+                hint: 'اسم المدير',
+                onText: (v) {
+                  d.principalName = v;
                   widget.onChanged();
                 },
               ),

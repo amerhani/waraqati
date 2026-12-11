@@ -14,6 +14,14 @@ const _grades = [
   'الخامس إعدادي',
   'السادس إعدادي',
 ];
+const _gradesEn = [
+  'First Intermediate',
+  'Second Intermediate',
+  'Third Intermediate',
+  'Fourth Preparatory',
+  'Fifth Preparatory',
+  'Sixth Preparatory',
+];
 const _kinds = ['يومي', 'شهري', 'نصف السنة', 'نهائي'];
 
 /// الخطوة 1: معلومات الورقة وترويستها (كل جزء من الترويسة اختياري).
@@ -105,6 +113,40 @@ class _InfoScreenState extends State<InfoScreen> {
                     style:
                         TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 16),
+                const Text('لغة الورقة',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  Pill(
+                    label: 'العربية',
+                    selected: !d.isEn,
+                    onTap: () => setState(() {
+                      d.lang = 'ar';
+                      if (_subject.text.trim() == 'English') {
+                        _subject.text = 'الرياضيات';
+                      }
+                    }),
+                  ),
+                  Pill(
+                    label: 'English',
+                    selected: d.isEn,
+                    onTap: () => setState(() {
+                      d.lang = 'en';
+                      if (_subject.text.trim() == 'الرياضيات') {
+                        _subject.text = 'English';
+                      }
+                    }),
+                  ),
+                ]),
+                if (d.isEn)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                        'الورقة ستُطبع بالإنكليزية من اليسار إلى اليمين، فاكتب الأسئلة بالإنكليزية.',
+                        style: TextStyle(fontSize: 13, color: kMuted, height: 1.6)),
+                  ),
+                const SizedBox(height: 14),
                 LabeledField(label: 'المادة', controller: _subject),
                 const SizedBox(height: 14),
                 const Text('الصف',
@@ -112,13 +154,13 @@ class _InfoScreenState extends State<InfoScreen> {
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final g in _grades)
+                  for (var gi = 0; gi < _grades.length; gi++)
                     Pill(
-                      label: g,
-                      selected: !_customGrade && d.grade == g,
+                      label: d.isEn ? _gradesEn[gi] : _grades[gi],
+                      selected: !_customGrade && d.grade == _grades[gi],
                       onTap: () => setState(() {
                         _customGrade = false;
-                        d.grade = g;
+                        d.grade = _grades[gi];
                       }),
                     ),
                   Pill(

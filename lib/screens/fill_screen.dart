@@ -49,6 +49,7 @@ class _FillScreenState extends State<FillScreen> {
         existing: cur,
         type: _branch.type,
         subject: d.subject,
+        ltr: d.isEn,
       );
       if (r == null || !mounted) return;
       setState(() {

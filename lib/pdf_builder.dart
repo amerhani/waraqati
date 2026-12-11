@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'mathfmt.dart';
 import 'models.dart';
 import 'util.dart';
 
@@ -283,6 +284,77 @@ class PdfBuilder {
     );
   }
 
+  /// نص عادي، أو نص فيه كسور وجذور وأسس يُرسم بعناصر مرتبة.
+  pw.Widget _rich(String s, pw.TextStyle st) {
+    if (!hasMath(s)) {
+      return pw.Text(s, style: st, textAlign: _al);
+    }
+    return pw.Wrap(
+      spacing: 3,
+      runSpacing: 2,
+      crossAxisAlignment: pw.WrapCrossAlignment.center,
+      children: _mathKids(parseMath(s), st),
+    );
+  }
+
+  List<pw.Widget> _mathKids(List<MNode> nodes, pw.TextStyle st) {
+    final fs = st.fontSize ?? fontPt;
+    pw.TextStyle small(double k) => st.copyWith(fontSize: fs * k);
+    final out = <pw.Widget>[];
+    for (final n in nodes) {
+      if (n is MText) {
+        for (final w in n.text.split(' ')) {
+          if (w.isEmpty) continue;
+          out.add(pw.Text(w, style: st));
+        }
+      } else if (n is MFrac) {
+        final ns = small(0.9);
+        out.add(pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(horizontal: 2),
+          child: pw.Column(mainAxisSize: pw.MainAxisSize.min, children: [
+            pw.Wrap(
+                spacing: 3,
+                crossAxisAlignment: pw.WrapCrossAlignment.center,
+                children: _mathKids(n.top, ns)),
+            pw.Container(
+              height: 0.8,
+              margin: const pw.EdgeInsets.symmetric(vertical: 1),
+              color: PdfColors.black,
+              constraints: pw.BoxConstraints(minWidth: fs * 1.2),
+            ),
+            pw.Wrap(
+                spacing: 3,
+                crossAxisAlignment: pw.WrapCrossAlignment.center,
+                children: _mathKids(n.bottom, ns)),
+          ]),
+        ));
+      } else if (n is MRoot) {
+        out.add(pw.Row(mainAxisSize: pw.MainAxisSize.min, children: [
+          if (n.index == 3) pw.Text('3', style: small(0.6)),
+          pw.Text('√', style: small(1.15)),
+          pw.Container(
+            padding: const pw.EdgeInsets.only(top: 1),
+            decoration: const pw.BoxDecoration(
+                border: pw.Border(top: pw.BorderSide(width: 0.8))),
+            child: pw.Wrap(
+                spacing: 3,
+                crossAxisAlignment: pw.WrapCrossAlignment.center,
+                children: _mathKids(n.body, st)),
+          ),
+        ]));
+      } else if (n is MSup) {
+        out.add(pw.Transform.translate(
+            offset: PdfPoint(0, fs * 0.35),
+            child: pw.Wrap(children: _mathKids(n.body, small(0.65)))));
+      } else if (n is MSub) {
+        out.add(pw.Transform.translate(
+            offset: PdfPoint(0, -fs * 0.25),
+            child: pw.Wrap(children: _mathKids(n.body, small(0.65)))));
+      }
+    }
+    return out;
+  }
+
   pw.Widget _modelBox(String label) => pw.Container(
         padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 0),
         decoration: pw.BoxDecoration(
@@ -528,17 +600,14 @@ class PdfBuilder {
       case QType.mcq:
         final opts = <pw.Widget>[];
         for (var i = 0; i < it.options.length; i++) {
-          opts.add(pw.Text(
-              '${_optLetter(i)}- ${it.options[i]}',
-              style: base));
+          opts.add(_rich('${_optLetter(i)}- ${it.options[i]}', base));
         }
         return pw.Padding(
           padding: pad,
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              pw.Text('$num${it.q.text}',
-                  style: base, textAlign: _al),
+              _rich('$num${it.q.text}', base),
               pw.Padding(
                 padding: en
                     ? const pw.EdgeInsets.only(left: 14, top: 1)
@@ -551,14 +620,12 @@ class PdfBuilder {
       case QType.trueFalse:
         return pw.Padding(
           padding: pad,
-          child: pw.Text('$num${it.q.text}   ( ................ )',
-              style: base, textAlign: _al),
+          child: _rich('$num${it.q.text}   ( ................ )', base),
         );
       case QType.fillBlank:
         return pw.Padding(
           padding: pad,
-          child: pw.Text('$num${it.q.text}',
-              style: base, textAlign: _al),
+          child: _rich('$num${it.q.text}', base),
         );
       case QType.explain:
         return pw.Padding(
@@ -566,8 +633,7 @@ class PdfBuilder {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              pw.Text('$num${it.q.text}',
-                  style: base, textAlign: _al),
+              _rich('$num${it.q.text}', base),
               pw.SizedBox(height: fontPt * 2.2),
             ],
           ),
@@ -578,8 +644,7 @@ class PdfBuilder {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              pw.Text('$num${it.q.text}',
-                  style: base, textAlign: _al),
+              _rich('$num${it.q.text}', base),
               pw.SizedBox(height: fontPt * 4.5),
             ],
           ),

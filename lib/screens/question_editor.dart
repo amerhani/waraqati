@@ -6,12 +6,23 @@ import 'package:image_picker/image_picker.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../util.dart';
+import '../mathfmt.dart';
 import '../widgets/common.dart';
+import '../widgets/math_text.dart';
 
 /// رموز رياضية يضيفها المدرس بضغطة واحدة.
+/// قوالب: (النص على الزر، ما يُدرج، موضع المؤشر بعد الإدراج).
+const kMathTemplates = <(String, String, int)>[
+  ('كسر', '{|}', 1),
+  ('√', '√{}', 2),
+  ('∛', '∛{}', 2),
+  ('أس', '^{}', 2),
+  ('دليل', '_{}', 2),
+];
+
 const kMathSymbols = [
   '+', '−', '×', '÷', '=', '≠', '≈', '<', '>', '≤', '≥', '±',
-  '√', '∛', '²', '³', 'ⁿ', '½', '⅓', '¼', '¾', '%', '°', 'π', '∞',
+  '²', '³', 'ⁿ', '½', '⅓', '¼', '¾', '%', '°', 'π', '∞',
   '(', ')', '[', ']', '{', '}', '|', '∑', '∫', '∆', 'θ', 'α', 'β',
   '∠', '⊥', '∥', '△', '∈', '∉', '⊂', '∪', '∩', '∅', 'ℕ', 'ℤ', 'ℚ',
   'ℝ', '→', '⇒', '⇔', '∴', '∵', '·', '′', '″',
@@ -121,7 +132,7 @@ class _EditorState extends State<_Editor> {
         child: child,
       );
 
-  void _insert(String s) {
+  void _insert(String s, {int? cursor}) {
     final c = _active ?? _text;
     final sel = c.selection;
     final t = c.text;
@@ -129,8 +140,9 @@ class _EditorState extends State<_Editor> {
     final end = sel.isValid ? sel.end : t.length;
     c.value = TextEditingValue(
       text: t.replaceRange(start, end, s),
-      selection: TextSelection.collapsed(offset: start + s.length),
+      selection: TextSelection.collapsed(offset: start + (cursor ?? s.length)),
     );
+    setState(() {});
   }
 
   Widget _mathPad() => ExcludeFocus(
@@ -144,6 +156,20 @@ class _EditorState extends State<_Editor> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 6),
             children: [
+              for (final t in kMathTemplates)
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _insert(t.$2, cursor: t.$3),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    alignment: Alignment.center,
+                    child: Text(t.$1,
+                        style: const TextStyle(
+                            fontSize: 16,
+                            color: kTeal,
+                            fontWeight: FontWeight.w800)),
+                  ),
+                ),
               for (final s in kMathSymbols)
                 InkWell(
                   borderRadius: BorderRadius.circular(8),
@@ -413,11 +439,30 @@ class _EditorState extends State<_Editor> {
                 _track(_text, LabeledField(
                   label: 'نص السؤال',
                   controller: _text,
+                  onChanged: (_) => setState(() {}),
                   maxLines: 4,
                   hint: _type == QType.fillBlank
                       ? 'استعمل ................ مكان الفراغ'
                       : null,
                 )),
+                if (hasMath(_text.text))
+                  Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: kTealBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('هكذا ستظهر في الورقة',
+                            style: TextStyle(fontSize: 12, color: kMuted)),
+                        const SizedBox(height: 4),
+                        MathText(_text.text),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 14),
                 if (_type == QType.mcq) ...[
                   const Text('الخيارات (اضغط الدائرة لتحديد الصحيح)',

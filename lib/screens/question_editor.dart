@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models.dart';
 import '../theme.dart';
@@ -53,6 +56,9 @@ class _EditorState extends State<_Editor> {
   final List<TextEditingController> _opts =
       List.generate(4, (_) => TextEditingController());
 
+  String? _image;
+  List<List<TextEditingController>>? _grid;
+
   bool get _locked => widget.type != null && widget.existing == null;
 
   @override
@@ -63,6 +69,13 @@ class _EditorState extends State<_Editor> {
     _correct = q?.correct ?? 0;
     _tf = (q?.type == QType.trueFalse && q!.answer == 'خطأ') ? 'خطأ' : 'صح';
     _subject.text = q?.subject ?? widget.subject;
+    _image = q?.image;
+    if (q?.table != null) {
+      _grid = [
+        for (final r in q!.table!)
+          [for (final c in r) TextEditingController(text: c)],
+      ];
+    }
     if (q != null) {
       _text.text = q.text;
       if (q.type == QType.mcq) {
@@ -83,7 +96,166 @@ class _EditorState extends State<_Editor> {
     for (final c in _opts) {
       c.dispose();
     }
+    for (final r in _grid ?? const <List<TextEditingController>>[]) {
+      for (final c in r) {
+        c.dispose();
+      }
+    }
     super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    try {
+      final x = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        maxHeight: 800,
+        imageQuality: 75,
+      );
+      if (x == null || !mounted) return;
+      final bytes = await x.readAsBytes();
+      if (!mounted) return;
+      if (bytes.length > 600000) {
+        snack(context, 'الصورة كبيرة. اختر صورة أصغر.');
+        return;
+      }
+      setState(() => _image = base64Encode(bytes));
+    } catch (e) {
+      if (mounted) snack(context, 'تعذّر فتح الصورة: $e');
+    }
+  }
+
+  void _newGrid(int rows, int cols, {List<String>? header}) {
+    setState(() {
+      _grid = [
+        for (var r = 0; r < rows; r++)
+          [
+            for (var c = 0; c < cols; c++)
+              TextEditingController(
+                  text: r == 0 && header != null && c < header.length ? header[c] : ''),
+          ],
+      ];
+    });
+  }
+
+  void _resizeGrid(int dRows, int dCols) {
+    final g = _grid;
+    if (g == null) return;
+    setState(() {
+      final rows = (g.length + dRows).clamp(1, 10).toInt();
+      final cols = (g.first.length + dCols).clamp(1, 5).toInt();
+      while (g.length > rows) {
+        for (final c in g.removeLast()) {
+          c.dispose();
+        }
+      }
+      while (g.length < rows) {
+        g.add([for (var c = 0; c < g.first.length; c++) TextEditingController()]);
+      }
+      for (final r in g) {
+        while (r.length > cols) {
+          r.removeLast().dispose();
+        }
+        while (r.length < cols) {
+          r.add(TextEditingController());
+        }
+      }
+    });
+  }
+
+  void _removeGrid() => setState(() => _grid = null);
+
+  List<List<String>>? _tableValue() => _grid == null
+      ? null
+      : [for (final r in _grid!) [for (final c in r) c.text.trim()]];
+
+  Widget _attachments() {
+    final g = _grid;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('مرفقات السؤال (اختياري)',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          Pill(
+            label: _image == null ? 'إضافة صورة' : 'تغيير الصورة',
+            selected: _image != null,
+            onTap: _pickImage,
+          ),
+          Pill(
+            label: 'جدول',
+            selected: g != null,
+            onTap: () => _newGrid(3, 3),
+          ),
+          Pill(
+            label: 'مقارنة',
+            selected: false,
+            onTap: () => _newGrid(4, 2, header: ['الأول', 'الثاني']),
+          ),
+        ]),
+        if (_image != null) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Container(
+              width: 80,
+              height: 80,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kLine),
+              ),
+              child: Image.memory(base64Decode(_image!), fit: BoxFit.contain),
+            ),
+            const SizedBox(width: 12),
+            OutlinedButton(
+              onPressed: () => setState(() => _image = null),
+              child: const Text('حذف الصورة'),
+            ),
+          ]),
+        ],
+        if (g != null) ...[
+          const SizedBox(height: 10),
+          const Text(
+              'الصف الأول رؤوس الأعمدة. اترك أي خلية فارغة ليملأها الطالب.',
+              style: TextStyle(fontSize: 13, color: kMuted, height: 1.6)),
+          const SizedBox(height: 6),
+          for (final r in g)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(children: [
+                for (final c in r)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: TextField(
+                        controller: c,
+                        style: const TextStyle(fontSize: 14),
+                        decoration: const InputDecoration(
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 10)),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            OutlinedButton(
+                onPressed: () => _resizeGrid(1, 0), child: const Text('+ صف')),
+            OutlinedButton(
+                onPressed: () => _resizeGrid(-1, 0), child: const Text('− صف')),
+            OutlinedButton(
+                onPressed: () => _resizeGrid(0, 1), child: const Text('+ عمود')),
+            OutlinedButton(
+                onPressed: () => _resizeGrid(0, -1), child: const Text('− عمود')),
+            OutlinedButton(
+                onPressed: _removeGrid, child: const Text('حذف الجدول')),
+          ]),
+        ],
+      ],
+    );
   }
 
   void _save({bool another = false}) {
@@ -132,6 +304,8 @@ class _EditorState extends State<_Editor> {
         answer: answer,
         difficulty: widget.existing?.difficulty ?? Difficulty.medium,
         chapter: widget.existing?.chapter ?? 1,
+        image: _image,
+        table: _tableValue(),
       ),
       another: another,
       ),
@@ -230,6 +404,8 @@ class _EditorState extends State<_Editor> {
                     controller: _answer,
                     maxLines: 3,
                   ),
+                const SizedBox(height: 14),
+                _attachments(),
               ],
             ),
           ),

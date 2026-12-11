@@ -445,7 +445,68 @@ class PdfBuilder {
     ];
   }
 
+  /// الصورة والجدول المرفقان بالسؤال (إن وُجدا) تحت نصه.
+  List<pw.Widget> _attach(_Item it) {
+    final out = <pw.Widget>[];
+    final img = it.q.image;
+    if (img != null && img.isNotEmpty) {
+      try {
+        out.add(pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 3, bottom: 3),
+          child: pw.Center(
+            child: pw.Container(
+              constraints: const pw.BoxConstraints(maxHeight: 130, maxWidth: 300),
+              child: pw.Image(pw.MemoryImage(base64Decode(img)),
+                  fit: pw.BoxFit.contain),
+            ),
+          ),
+        ));
+      } catch (_) {}
+    }
+    final t = it.q.table;
+    if (t != null && t.isNotEmpty) {
+      out.add(pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 3, bottom: 3),
+        child: pw.Table(
+          border: pw.TableBorder.all(width: 0.7),
+          children: [
+            for (var r = 0; r < t.length; r++)
+              pw.TableRow(
+                decoration: r == 0
+                    ? pw.BoxDecoration(color: PdfColor.fromHex('#EEF2F1'))
+                    : null,
+                children: [
+                  for (final c in t[r])
+                    pw.Container(
+                      height: r == 0 ? null : fontPt * 1.9,
+                      padding: const pw.EdgeInsets.symmetric(
+                          horizontal: 4, vertical: 2),
+                      alignment: pw.Alignment.center,
+                      child: pw.Text(c,
+                          textAlign: pw.TextAlign.center,
+                          style: pw.TextStyle(
+                              fontSize: fontPt - 1,
+                              font: r == 0 ? _bold : _regular)),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ));
+    }
+    return out;
+  }
+
   pw.Widget _itemBlock(int n, QType type, _Item it, pw.TextStyle base) {
+    final inner = _itemCore(n, type, it, base);
+    final a = _attach(it);
+    if (a.isEmpty) return inner;
+    return pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: [inner, ...a]);
+  }
+
+  pw.Widget _itemCore(int n, QType type, _Item it, pw.TextStyle base) {
     final num = '${_n(n)}- ';
     const pad = pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2);
     switch (type) {

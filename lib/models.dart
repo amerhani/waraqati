@@ -101,6 +101,8 @@ class Question {
     this.answer = '',
     this.difficulty = Difficulty.medium,
     this.chapter = 1,
+    this.image,
+    this.table,
   });
 
   final String id;
@@ -119,6 +121,12 @@ class Question {
   Difficulty difficulty;
   int chapter;
 
+  /// صورة مرفقة بالسؤال (base64) أو null.
+  String? image;
+
+  /// جدول مرفق: الصف الأول رؤوس الأعمدة، والخلية الفارغة يملؤها الطالب.
+  List<List<String>>? table;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'text': text,
@@ -129,6 +137,8 @@ class Question {
         'answer': answer,
         'difficulty': difficulty.name,
         'chapter': chapter,
+        if (image != null) 'image': image,
+        if (table != null) 'table': table,
       };
 
   factory Question.fromJson(Map<String, dynamic> j) => Question(
@@ -142,6 +152,12 @@ class Question {
         difficulty: Difficulty.values
             .byName((j['difficulty'] as String?) ?? Difficulty.medium.name),
         chapter: (j['chapter'] as int?) ?? 1,
+        image: j['image'] as String?,
+        table: j['table'] is List
+            ? (j['table'] as List)
+                .map((r) => List<String>.from(r as List))
+                .toList()
+            : null,
       );
 }
 

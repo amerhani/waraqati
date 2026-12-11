@@ -11,11 +11,13 @@ const List<QType> kDefaultTypes = [
   QType.trueFalse,
 ];
 
-/// الأنواع التي تظهر في قائمة الاختيار (علّل والمسألة يغطيهما السؤال الحر).
+/// الأنواع التي تظهر في قائمة الاختيار (كلها، والسؤال الحر في آخرها).
 const List<QType> kPickableTypes = [
   QType.mcq,
   QType.trueFalse,
   QType.fillBlank,
+  QType.explain,
+  QType.problem,
   QType.free,
 ];
 

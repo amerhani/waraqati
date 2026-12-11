@@ -190,6 +190,15 @@ class _InfoScreenState extends State<InfoScreen> {
                     ),
                 ]),
                 const SizedBox(height: 14),
+                SwitchRow(
+                  title: 'الإجابة على ورقة الأسئلة نفسها',
+                  subtitle: d.answerOnPaper
+                      ? 'تُترك أسطر وفراغات للإجابة تحت الأسئلة.'
+                      : 'ورقة إجابة منفصلة: لا تُترك أسطر ولا فراغات.',
+                  value: d.answerOnPaper,
+                  onChanged: (v) => setState(() => d.answerOnPaper = v),
+                ),
+                const SizedBox(height: 14),
                 const Text('نموذج الورقة',
                     style:
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),

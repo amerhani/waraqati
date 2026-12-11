@@ -166,7 +166,7 @@ class PdfBuilder {
         brs.add(_Br(b.type, b.marks, items,
             instruction: b.instruction.trim(),
             words: b.words.trim(),
-            lines: b.lineCount));
+            lines: draft.answerOnPaper ? b.lineCount : 0));
       }
       out.add(_Q(brs, q.title.trim()));
     }
@@ -728,7 +728,11 @@ class PdfBuilder {
       case QType.trueFalse:
         return pw.Padding(
           padding: pad,
-          child: _rich('$num${it.q.text}   ( ................ )', base),
+          child: _rich(
+              draft.answerOnPaper
+                  ? '$num${it.q.text}   ( ................ )'
+                  : '$num${it.q.text}',
+              base),
         );
       case QType.fillBlank:
         return pw.Padding(

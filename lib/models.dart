@@ -364,6 +364,7 @@ class ExamDraft {
     this.withAnswers = true,
     this.lang = 'ar',
     this.model = 'A',
+    this.answerOnPaper = true,
     String? year,
     this.teacherName = '',
     this.principalName = '',
@@ -414,6 +415,9 @@ class ExamDraft {
 
   /// النموذج المطبوع عند اختيار نموذج واحد: A أو B.
   String model;
+
+  /// هل يجيب الطالب على ورقة الأسئلة نفسها؟ (أسطر وفراغات) أم على ورقة منفصلة.
+  bool answerOnPaper;
 
   /// السنة الدراسية (مثل 2026-2027).
   String year;
@@ -550,6 +554,7 @@ class ExamDraft {
         'withAnswers': withAnswers,
         'lang': lang,
         'model': model,
+        'answerOnPaper': answerOnPaper,
         'year': year,
         'teacherName': teacherName,
         'principalName': principalName,
@@ -609,6 +614,7 @@ class ExamDraft {
       withAnswers: (j['withAnswers'] as bool?) ?? true,
       lang: (j['lang'] as String?) ?? 'ar',
       model: (j['model'] as String?) == 'B' ? 'B' : 'A',
+      answerOnPaper: (j['answerOnPaper'] as bool?) ?? true,
       year: j['year'] as String?,
       teacherName: (j['teacherName'] as String?) ?? '',
       principalName: (j['principalName'] as String?) ?? '',

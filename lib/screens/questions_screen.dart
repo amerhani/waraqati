@@ -283,6 +283,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                 ),
               ],
               const SizedBox(height: 4),
+              if (d.answerOnPaper)
               Row(children: [
                 const Expanded(
                   child: Text('أسطر الإجابة تحت كل فقرة',

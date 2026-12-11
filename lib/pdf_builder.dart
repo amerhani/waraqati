@@ -507,7 +507,8 @@ class PdfBuilder {
     // الورقة الإنكليزية بنمط بسيط: عنوان غامق بلا تظليل، والدرجة بين قوسين.
     final shaded = !en && !sub;
     return pw.Container(
-      margin: pw.EdgeInsets.only(top: sub ? 4 : 8, bottom: 3),
+      margin: pw.EdgeInsets.only(
+          top: sub ? 4 : 8, bottom: 3, left: en && sub ? 14 : 0),
       padding: pw.EdgeInsets.symmetric(horizontal: en ? 2 : 6, vertical: 2),
       decoration: pw.BoxDecoration(
         color: shaded ? PdfColor.fromHex('#EEF2F1') : null,
@@ -540,13 +541,22 @@ class PdfBuilder {
 
   pw.Widget _questionBlock(int index, _Q q, pw.TextStyle base) {
     final children = <pw.Widget>[];
+    if (en && index > 0) {
+      children.add(pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 6),
+        child: pw.Divider(thickness: 0.8, height: 2),
+      ));
+    }
     final pre = en ? 'Q${index + 1}/' : 'س${_n(index + 1)}:';
     if (q.branches.length == 1) {
       final b = q.branches.first;
-      final text = q.title.isEmpty
-          ? '$pre ${_instr(b)}'
-          : '$pre ${q.title} - ${_instr(b)}';
-      children.add(_bar(text, b.marks));
+      if (q.title.isEmpty) {
+        children.add(_bar('$pre ${_instr(b)}', b.marks));
+      } else {
+        // عنوان السؤال في سطر، وصيغة الفرع في سطر تحته مع الدرجة.
+        children.add(_bar('$pre ${q.title}', q.marks, showMarks: false));
+        children.add(_bar(_instr(b), b.marks, sub: true));
+      }
       children.addAll(_wordsBox(b));
       children.addAll(_branchItems(b, base));
     } else {
@@ -673,8 +683,8 @@ class PdfBuilder {
       int n, QType type, _Item it, pw.TextStyle base, int lines) {
     final inner = _itemCore(n, type, it, base);
     final a = _attach(it);
-    if (a.isEmpty && lines == 0) return inner;
-    return pw.Column(
+    if (a.isEmpty && lines == 0) return _indent(inner);
+    return _indent(pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           inner,
@@ -684,8 +694,12 @@ class PdfBuilder {
               padding: const pw.EdgeInsets.symmetric(horizontal: 6),
               child: _lines(lines),
             ),
-        ]);
+        ]));
   }
+
+  pw.Widget _indent(pw.Widget w) => en
+      ? pw.Padding(padding: const pw.EdgeInsets.only(left: 26), child: w)
+      : w;
 
   pw.Widget _itemCore(int n, QType type, _Item it, pw.TextStyle base) {
     final num = en ? '$n. ' : '${_n(n)}- ';

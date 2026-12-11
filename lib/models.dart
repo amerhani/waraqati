@@ -7,8 +7,16 @@ const List<QType> kDefaultTypes = [
   QType.mcq,
   QType.trueFalse,
   QType.fillBlank,
-  QType.explain,
-  QType.problem,
+  QType.mcq,
+  QType.trueFalse,
+];
+
+/// الأنواع التي تظهر في قائمة الاختيار (علّل والمسألة يغطيهما السؤال الحر).
+const List<QType> kPickableTypes = [
+  QType.mcq,
+  QType.trueFalse,
+  QType.fillBlank,
+  QType.free,
 ];
 
 extension QTypeX on QType {
@@ -25,7 +33,7 @@ extension QTypeX on QType {
       case QType.problem:
         return 'مسألة';
       case QType.free:
-        return 'سؤال حر (تصميم حر)';
+        return 'نص / سؤال حر (بدون ترقيم)';
     }
   }
 
@@ -509,7 +517,7 @@ class ExamDraft {
     final target = n.clamp(1, 6).toInt();
     while (q.branches.length < target) {
       final last = q.branches.last.type;
-      final next = kDefaultTypes[(kDefaultTypes.indexOf(last) + 1) % kDefaultTypes.length];
+      final next = kPickableTypes[(kPickableTypes.indexOf(last) + 1) % kPickableTypes.length];
       q.branches.add(Branch(type: next));
     }
     while (q.branches.length > target) {

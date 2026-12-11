@@ -423,6 +423,7 @@ class _EditorState extends State<_Editor> {
                   const SizedBox(height: 6),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final t in QType.values)
+                      if (kPickableTypes.contains(t) || t == _type)
                       Pill(
                         label: t.label,
                         selected: _type == t,

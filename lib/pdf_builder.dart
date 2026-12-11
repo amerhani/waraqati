@@ -702,7 +702,7 @@ class PdfBuilder {
       : w;
 
   pw.Widget _itemCore(int n, QType type, _Item it, pw.TextStyle base) {
-    final num = en ? '$n. ' : '${_n(n)}- ';
+    final num = type == QType.free ? '' : (en ? '$n. ' : '${_n(n)}- ');
     const pad = pw.EdgeInsets.symmetric(horizontal: 6, vertical: 2);
     switch (type) {
       case QType.mcq:

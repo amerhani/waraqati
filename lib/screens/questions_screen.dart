@@ -31,6 +31,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final t in QType.values)
+              if (kPickableTypes.contains(t) || t == current)
               ListTile(
                 minVerticalPadding: 14,
                 title: Text(t.label,

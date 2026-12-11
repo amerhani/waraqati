@@ -5,6 +5,7 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
 import 'done_screen.dart';
+import 'preview_screen.dart';
 import 'question_editor.dart';
 
 /// الخطوة 3: كتابة أسئلة كل فرع مباشرة في الورقة (تُستعمل أيضاً لتعديل ورقة محفوظة).
@@ -124,7 +125,18 @@ class _FillScreenState extends State<FillScreen> {
         ? 'السؤال ${_cur.q + 1} · الفرع ${branchLetter(_cur.b)}'
         : 'السؤال ${_cur.q + 1}';
     return Scaffold(
-      appBar: AppBar(title: Text(widget.editing ? 'تعديل الأسئلة' : 'ورقة جديدة')),
+      appBar: AppBar(
+        title: Text(widget.editing ? 'تعديل الأسئلة' : 'ورقة جديدة'),
+        actions: [
+          TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => PreviewScreen(draft: d))),
+            icon: const Icon(Icons.visibility_outlined, color: kTeal),
+            label: const Text('معاينة',
+                style: TextStyle(fontWeight: FontWeight.w700, color: kTeal)),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(

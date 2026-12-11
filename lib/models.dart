@@ -332,6 +332,7 @@ class ExamDraft {
     this.twoModels = true,
     this.withAnswers = true,
     this.lang = 'ar',
+    this.model = 'A',
     this.teacherName = '',
     this.principalName = '',
     DateTime? createdAt,
@@ -370,6 +371,9 @@ class ExamDraft {
 
   /// لغة الورقة: ar (عربي، من اليمين) أو en (إنكليزي، من اليسار).
   String lang;
+
+  /// النموذج المطبوع عند اختيار نموذج واحد: A أو B.
+  String model;
   String teacherName;
   String principalName;
 
@@ -501,6 +505,7 @@ class ExamDraft {
         'twoModels': twoModels,
         'withAnswers': withAnswers,
         'lang': lang,
+        'model': model,
         'teacherName': teacherName,
         'principalName': principalName,
         'createdAt': createdAt.toIso8601String(),
@@ -558,6 +563,7 @@ class ExamDraft {
       twoModels: (j['twoModels'] as bool?) ?? true,
       withAnswers: (j['withAnswers'] as bool?) ?? true,
       lang: (j['lang'] as String?) ?? 'ar',
+      model: (j['model'] as String?) == 'B' ? 'B' : 'A',
       teacherName: (j['teacherName'] as String?) ?? '',
       principalName: (j['principalName'] as String?) ?? '',
       createdAt: DateTime.tryParse((j['createdAt'] as String?) ?? ''),

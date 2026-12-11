@@ -190,6 +190,39 @@ class _InfoScreenState extends State<InfoScreen> {
                     ),
                 ]),
                 const SizedBox(height: 14),
+                const Text('نموذج الورقة',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  Pill(
+                    label: 'نموذج A',
+                    selected: !d.twoModels && d.model == 'A',
+                    onTap: () => setState(() {
+                      d.twoModels = false;
+                      d.model = 'A';
+                    }),
+                  ),
+                  Pill(
+                    label: 'نموذج B',
+                    selected: !d.twoModels && d.model == 'B',
+                    onTap: () => setState(() {
+                      d.twoModels = false;
+                      d.model = 'B';
+                    }),
+                  ),
+                  Pill(
+                    label: 'A و B معاً',
+                    selected: d.twoModels,
+                    onTap: () => setState(() => d.twoModels = true),
+                  ),
+                ]),
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('تظهر علامة النموذج (A أو B) في أعلى الورقة.',
+                      style: TextStyle(fontSize: 13, color: kMuted)),
+                ),
+                const SizedBox(height: 14),
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: LabeledField(

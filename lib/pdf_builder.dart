@@ -98,6 +98,8 @@ class PdfBuilder {
   }
 
   late final pw.Font _regular;
+  late final pw.Font _symbols;
+  late final pw.Font _symbolsBold;
   late final pw.Font _bold;
 
   Future<void> _loadFonts() async {
@@ -111,6 +113,10 @@ class PdfBuilder {
     }
     _regular = pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Regular.ttf'));
     _bold = pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Bold.ttf'));
+    // خط احتياطي للرموز الرياضية التي لا يحتويها خط القاهرة.
+    _symbols = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
+    _symbolsBold =
+        pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
   }
 
   /// ترتيب الأسئلة للنموذج. النموذج A بالترتيب الأصلي، والنموذج B مخلوط بشكل ثابت.
@@ -148,17 +154,26 @@ class PdfBuilder {
     final doc = pw.Document(
       title: _title,
       author: draft.school,
-      theme: pw.ThemeData.withFont(base: _regular, bold: _bold),
+      theme: pw.ThemeData.withFont(
+        base: _regular,
+        bold: _bold,
+        fontFallback: [_symbols, _symbolsBold],
+      ),
     );
-    doc.addPage(_examPage(_questions(false), draft.twoModels ? 'A' : ''));
     if (draft.twoModels) {
+      doc.addPage(_examPage(_questions(false), 'A'));
       doc.addPage(_examPage(_questions(true), 'B'));
+    } else {
+      // نموذج واحد: A بالترتيب الأصلي أو B بترتيب مخلوط، وتظهر علامته على الورقة.
+      doc.addPage(_examPage(_questions(draft.model == 'B'), draft.model));
     }
     if (draft.withAnswers) {
-      doc.addPage(_answersPage(_questions(false),
-          modelLabel: draft.twoModels ? 'A' : ''));
       if (draft.twoModels) {
+        doc.addPage(_answersPage(_questions(false), modelLabel: 'A'));
         doc.addPage(_answersPage(_questions(true), modelLabel: 'B'));
+      } else {
+        doc.addPage(_answersPage(_questions(draft.model == 'B'),
+            modelLabel: draft.model));
       }
     }
     return doc.save();

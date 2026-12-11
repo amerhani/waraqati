@@ -85,3 +85,8 @@ assets/fonts/          خط Cairo (ترخيص OFL)
 
 - خط Cairo مرخّص بترخيص SIL Open Font License (الملف في `assets/fonts/OFL-Cairo.txt`).
 - كُتب هذا المشروع دون تشغيله على جهاز أو محاكي، فجرّب `flutter analyze` و`flutter test` أولاً وأصلح أي تحذير يظهر.
+
+
+## خطوط
+- خط القاهرة (Cairo) مرخّص OFL.
+- خط DejaVu Sans للرموز الرياضية في ملف PDF (ترخيص DejaVu الحر).

@@ -8,6 +8,15 @@ import '../theme.dart';
 import '../util.dart';
 import '../widgets/common.dart';
 
+/// رموز رياضية يضيفها المدرس بضغطة واحدة.
+const kMathSymbols = [
+  '+', '−', '×', '÷', '=', '≠', '≈', '<', '>', '≤', '≥', '±',
+  '√', '∛', '²', '³', 'ⁿ', '½', '⅓', '¼', '¾', '%', '°', 'π', '∞',
+  '(', ')', '[', ']', '{', '}', '|', '∑', '∫', '∆', 'θ', 'α', 'β',
+  '∠', '⊥', '∥', '△', '∈', '∉', '⊂', '∪', '∩', '∅', 'ℕ', 'ℤ', 'ℚ',
+  'ℝ', '→', '⇒', '⇔', '∴', '∵', '·', '′', '″',
+];
+
 class EditorResult {
   const EditorResult(this.question, {this.another = false});
   final Question question;
@@ -56,6 +65,7 @@ class _EditorState extends State<_Editor> {
   final List<TextEditingController> _opts =
       List.generate(4, (_) => TextEditingController());
 
+  TextEditingController? _active;
   String? _image;
   List<List<TextEditingController>>? _grid;
 
@@ -103,6 +113,55 @@ class _EditorState extends State<_Editor> {
     }
     super.dispose();
   }
+
+  Widget _track(TextEditingController c, Widget child) => Focus(
+        onFocusChange: (f) {
+          if (f) _active = c;
+        },
+        child: child,
+      );
+
+  void _insert(String s) {
+    final c = _active ?? _text;
+    final sel = c.selection;
+    final t = c.text;
+    final start = sel.isValid ? sel.start : t.length;
+    final end = sel.isValid ? sel.end : t.length;
+    c.value = TextEditingValue(
+      text: t.replaceRange(start, end, s),
+      selection: TextSelection.collapsed(offset: start + s.length),
+    );
+  }
+
+  Widget _mathPad() => ExcludeFocus(
+        child: Container(
+          height: 46,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(top: BorderSide(color: kLine)),
+          ),
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            children: [
+              for (final s in kMathSymbols)
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _insert(s),
+                  child: Container(
+                    width: 40,
+                    alignment: Alignment.center,
+                    child: Text(s,
+                        style: const TextStyle(
+                            fontSize: 20,
+                            color: kTeal,
+                            fontWeight: FontWeight.w600)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 
   Future<void> _pickImage() async {
     try {
@@ -229,14 +288,14 @@ class _EditorState extends State<_Editor> {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: TextField(
+                      child: _track(c, TextField(
                         controller: c,
                         style: const TextStyle(fontSize: 14),
                         decoration: const InputDecoration(
                             isDense: true,
                             contentPadding: EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 10)),
-                      ),
+                      )),
                     ),
                   ),
               ]),
@@ -351,14 +410,14 @@ class _EditorState extends State<_Editor> {
                     child: Text('النوع: ${_type.label}',
                         style: const TextStyle(color: kMuted)),
                   ),
-                LabeledField(
+                _track(_text, LabeledField(
                   label: 'نص السؤال',
                   controller: _text,
                   maxLines: 4,
                   hint: _type == QType.fillBlank
                       ? 'استعمل ................ مكان الفراغ'
                       : null,
-                ),
+                )),
                 const SizedBox(height: 14),
                 if (_type == QType.mcq) ...[
                   const Text('الخيارات (اضغط الدائرة لتحديد الصحيح)',
@@ -380,11 +439,11 @@ class _EditorState extends State<_Editor> {
                           ),
                         ),
                         Expanded(
-                          child: TextField(
+                          child: _track(_opts[i], TextField(
                             controller: _opts[i],
                             decoration:
                                 InputDecoration(hintText: 'الخيار ${i + 1}'),
-                          ),
+                          )),
                         ),
                       ]),
                     ),
@@ -399,16 +458,17 @@ class _EditorState extends State<_Editor> {
                     onChanged: (i) => setState(() => _tf = i == 0 ? 'صح' : 'خطأ'),
                   ),
                 ] else
-                  LabeledField(
+                  _track(_answer, LabeledField(
                     label: 'الإجابة النموذجية (تظهر في ملف المدرس فقط)',
                     controller: _answer,
                     maxLines: 3,
-                  ),
+                  )),
                 const SizedBox(height: 14),
                 _attachments(),
               ],
             ),
           ),
+          _mathPad(),
           BottomActions(children: [
             BigButton(
               label: 'إلغاء',

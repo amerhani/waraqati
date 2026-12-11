@@ -16,7 +16,18 @@ class QuestionsScreen extends StatefulWidget {
   State<QuestionsScreen> createState() => _QuestionsScreenState();
 }
 
+const _enPresets = [
+  'Answer the following:',
+  'Complete the following sentences with suitable word:',
+  'Choose between brackets:',
+  'Do as required:',
+  'Write the missing words:',
+  'Re-write the following sentence using punctuation marks:',
+];
+
 class _QuestionsScreenState extends State<QuestionsScreen> {
+  int _rev = 0;
+
   ExamDraft get d => widget.draft;
 
   void _setCount(int n) => setState(() => d.setCount(n));
@@ -257,7 +268,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextFormField(
-                key: ObjectKey(b),
+                key: ValueKey('i${identityHashCode(b)}-$_rev'),
                 initialValue: b.instruction,
                 onChanged: (v) => b.instruction = v,
                 maxLines: null,
@@ -269,6 +280,20 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
                   isDense: true,
                 ),
               ),
+              if (d.isEn) ...[
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final p in _enPresets)
+                    Pill(
+                      label: p,
+                      selected: b.instruction == p,
+                      onTap: () => setState(() {
+                        b.instruction = p;
+                        _rev++;
+                      }),
+                    ),
+                ]),
+              ],
               if (b.type == QType.fillBlank) ...[
                 const SizedBox(height: 8),
                 TextFormField(

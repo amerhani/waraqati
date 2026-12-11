@@ -34,7 +34,7 @@ class AppState extends ChangeNotifier {
   String teacher = '';
   String principal = '';
   String ministry = 'وزارة التربية';
-  String directorate = 'مديرية تربية البصرة';
+  String directorate = 'المديرية العامة لتربية البصرة';
   String school = '';
   String subject = 'الرياضيات';
   String grade = 'الثالث متوسط';
@@ -67,6 +67,9 @@ class AppState extends ChangeNotifier {
     principal = _p.getString('principal') ?? '';
     ministry = _p.getString('ministry') ?? ministry;
     directorate = _p.getString('directorate') ?? directorate;
+    if (directorate == 'مديرية تربية البصرة') {
+      directorate = 'المديرية العامة لتربية البصرة';
+    }
     school = _p.getString('school') ?? '';
     subject = _p.getString('subject') ?? subject;
     grade = _p.getString('grade') ?? grade;

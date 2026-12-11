@@ -111,7 +111,8 @@ class PdfBuilder {
       case 'وزارة التربية':
         return 'Ministry of Education';
       case 'مديرية تربية البصرة':
-        return 'Basra Education Directorate';
+      case 'المديرية العامة لتربية البصرة':
+        return 'General Directorate of Education in Basra';
       default:
         return v.trim();
     }

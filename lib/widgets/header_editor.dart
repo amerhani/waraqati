@@ -179,7 +179,7 @@ class _HeaderEditorState extends State<HeaderEditor> {
                   controller: _directorate,
                   shown: h.directorate,
                   onShown: (v) => _set(() => h.directorate = v),
-                  hint: 'مثال: مديرية تربية البصرة',
+                  hint: 'مثال: المديرية العامة لتربية البصرة',
                   onText: (v) {
                     d.directorate = v;
                     widget.onChanged();

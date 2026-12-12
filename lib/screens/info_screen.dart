@@ -22,6 +22,18 @@ const _gradesEn = [
   'Fifth Preparatory',
   'Sixth Preparatory',
 ];
+const _subjects = [
+  'الرياضيات',
+  'الحاسوب',
+  'اللغة العربية',
+  'English',
+  'العلوم',
+  'الفيزياء',
+  'الكيمياء',
+  'الأحياء',
+  'الاجتماعيات',
+  'التربية الإسلامية',
+];
 const _kinds = ['يومي', 'شهري', 'نصف السنة', 'نهائي', 'ملزمة'];
 
 /// قوالب جاهزة: (الدرجة، الزمن بالدقائق) لكل نوع.
@@ -157,6 +169,15 @@ class _InfoScreenState extends State<InfoScreen> {
                   ),
                 const SizedBox(height: 14),
                 LabeledField(label: 'المادة', controller: _subject),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final sj in _subjects)
+                    Pill(
+                      label: sj,
+                      selected: _subject.text.trim() == sj,
+                      onTap: () => setState(() => _subject.text = sj),
+                    ),
+                ]),
                 const SizedBox(height: 14),
                 const Text('الصف',
                     style:

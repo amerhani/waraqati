@@ -69,9 +69,11 @@ class _HeaderEditorState extends State<HeaderEditor> {
 
   Future<void> _pickLogo() async {
     final state = context.read<AppState>();
+    final src = await askImageSource(context);
+    if (src == null || !mounted) return;
     try {
       final x = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
+        source: src,
         maxWidth: 400,
         maxHeight: 400,
         imageQuality: 85,

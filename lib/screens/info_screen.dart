@@ -22,7 +22,16 @@ const _gradesEn = [
   'Fifth Preparatory',
   'Sixth Preparatory',
 ];
-const _kinds = ['يومي', 'شهري', 'نصف السنة', 'نهائي'];
+const _kinds = ['يومي', 'شهري', 'نصف السنة', 'نهائي', 'ملزمة'];
+
+/// قوالب جاهزة: (الدرجة، الزمن بالدقائق) لكل نوع.
+const _kindDefaults = {
+  'يومي': (10, 15),
+  'شهري': (25, 45),
+  'نصف السنة': (50, 60),
+  'نهائي': (100, 120),
+  'ملزمة': (100, 0),
+};
 
 /// الخطوة 1: معلومات الورقة وترويستها (كل جزء من الترويسة اختياري).
 class InfoScreen extends StatefulWidget {
@@ -186,7 +195,22 @@ class _InfoScreenState extends State<InfoScreen> {
                     Pill(
                       label: k,
                       selected: d.kind == k,
-                      onTap: () => setState(() => d.kind = k),
+                      onTap: () => setState(() {
+                        d.kind = k;
+                        final t = _kindDefaults[k];
+                        if (t != null) {
+                          _total.text = '${t.$1}';
+                          _minutes.text = '${t.$2 == 0 ? 1 : t.$2}';
+                        }
+                        // الملزمة بلا درجة ولا زمن ولا بيانات طالب.
+                        final hand = k == 'ملزمة';
+                        d.header
+                          ..marks = !hand
+                          ..time = !hand
+                          ..studentName = !hand
+                          ..section = !hand
+                          ..instruction = !hand;
+                      }),
                     ),
                 ]),
                 const SizedBox(height: 14),

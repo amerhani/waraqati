@@ -41,7 +41,11 @@ class _Q {
 
 /// يبني ملف PDF للامتحان: نموذج A، ونموذج B (إن طُلب)، وصفحات الإجابات (إن طُلبت).
 class PdfBuilder {
-  PdfBuilder(this.draft, {required this.fontPt, this.logoB64});
+  PdfBuilder(this.draft,
+      {required this.fontPt, this.logoB64, this.fitted = false});
+
+  /// true عندما حُسب الخط مسبقاً ولا حاجة لإعادة القياس.
+  final bool fitted;
 
   final ExamDraft draft;
   final double fontPt;
@@ -85,6 +89,8 @@ class PdfBuilder {
     switch (draft.kind) {
       case 'يومي':
         return 'Daily Quiz';
+      case 'ملزمة':
+        return 'Handout';
       case 'نصف السنة':
         return 'Mid-Year Exam';
       case 'نهائي':
@@ -173,7 +179,37 @@ class PdfBuilder {
     return out;
   }
 
+  /// عدد صفحات الورقة الأولى فقط (للتحقق من أنها تتسع في صفحة).
+  Future<int> _countExamPages() async {
+    await _loadFonts();
+    final doc = pw.Document(
+      theme: pw.ThemeData.withFont(
+        base: _regular,
+        bold: _bold,
+        fontFallback: [_symbols, _symbolsBold],
+      ),
+    );
+    doc.addPage(_examPage(_questions(draft.model == 'B'), draft.twoModels ? 'A' : draft.model));
+    final bytes = await doc.save();
+    final s = String.fromCharCodes(bytes);
+    return RegExp(r'/Type\s*/Page(?![s\w])').allMatches(s).length;
+  }
+
   Future<Uint8List> build() async {
+    if (draft.fitOnePage && !fitted) {
+      // نصغّر الخط نصف نقطة في كل مرة حتى تتسع الورقة (نموذج واحد) في صفحة.
+      var fp = fontPt;
+      while (fp > 8.0) {
+        final n = await PdfBuilder(draft, fontPt: fp, logoB64: logoB64)
+            ._countExamPages();
+        if (n <= 1) break;
+        fp -= 0.5;
+      }
+      if (fp != fontPt) {
+        return PdfBuilder(draft, fontPt: fp, logoB64: logoB64, fitted: true)
+            .build();
+      }
+    }
     await _loadFonts();
     final doc = pw.Document(
       title: _title,

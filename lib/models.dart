@@ -383,6 +383,7 @@ class ExamDraft {
     this.lang = 'ar',
     this.model = 'A',
     this.answerOnPaper = true,
+    this.fitOnePage = false,
     String? year,
     this.teacherName = '',
     this.principalName = '',
@@ -437,6 +438,9 @@ class ExamDraft {
   /// هل يجيب الطالب على ورقة الأسئلة نفسها؟ (أسطر وفراغات) أم على ورقة منفصلة.
   bool answerOnPaper;
 
+  /// يصغّر الخط والتباعد تلقائياً ليتسع الامتحان في صفحة A4 واحدة.
+  bool fitOnePage;
+
   /// السنة الدراسية (مثل 2026-2027).
   String year;
   String teacherName;
@@ -467,6 +471,8 @@ class ExamDraft {
     switch (kind) {
       case 'يومي':
         return 'اختبار يومي';
+      case 'ملزمة':
+        return 'ملزمة';
       case 'نصف السنة':
         return 'امتحان نصف السنة';
       case 'نهائي':
@@ -573,6 +579,7 @@ class ExamDraft {
         'lang': lang,
         'model': model,
         'answerOnPaper': answerOnPaper,
+        'fitOnePage': fitOnePage,
         'year': year,
         'teacherName': teacherName,
         'principalName': principalName,
@@ -633,6 +640,7 @@ class ExamDraft {
       lang: (j['lang'] as String?) ?? 'ar',
       model: (j['model'] as String?) == 'B' ? 'B' : 'A',
       answerOnPaper: (j['answerOnPaper'] as bool?) ?? true,
+      fitOnePage: (j['fitOnePage'] as bool?) ?? false,
       year: j['year'] as String?,
       teacherName: (j['teacherName'] as String?) ?? '',
       principalName: (j['principalName'] as String?) ?? '',

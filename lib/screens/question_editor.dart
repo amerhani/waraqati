@@ -190,9 +190,11 @@ class _EditorState extends State<_Editor> {
       );
 
   Future<void> _pickImage() async {
+    final src = await askImageSource(context);
+    if (src == null || !mounted) return;
     try {
       final x = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
+        source: src,
         maxWidth: 800,
         maxHeight: 800,
         imageQuality: 75,
